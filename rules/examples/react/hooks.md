@@ -1,115 +1,110 @@
 # Hook Examples
 
-## Basic hook structure (useAuth)
+## Widget App с загрузкой данных
+
+В новой архитектуре виджет не имеет отдельного `hooks/` слоя. Загрузка данных происходит в App через `api/client.ts`:
 
 ```typescript
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 
-import { supabase } from '../services/db';
+import { api } from './api/client';
+import { CommentList } from './components/CommentList';
+import { CommentForm } from './components/CommentForm';
 
-import type { User } from '@supabase/supabase-js';
+import type { Comment } from './types';
 
-export const useAuth = () => {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    // Initial session check
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
-
-    // Subscribe to auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    // Cleanup on unmount
-    return () => subscription.unsubscribe();
-  }, []);
-
-  return { user, loading };
-};
-```
-
-Key patterns:
-- State initialized with explicit types: `useState<User | null>(null)`.
-- `useEffect` with cleanup — subscription removed on unmount.
-- Returns an object `{ user, loading }`, not a tuple.
-- `loading` starts as `true`, becomes `false` after first fetch.
-
-## Data-fetching hook with CRUD (useComments)
-
-```typescript
-import { useState, useEffect, useCallback } from 'react';
-
-import { api } from '../services/api';
-
-import type { Comment } from '../types';
-
-export const useComments = (siteId: string) => {
+export const App: React.FC = () => {
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
 
-  // Fetch — wrapped in useCallback to stabilize reference
-  const loadComments = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await api.getComments(siteId);
-      setComments(data);
-      setError(null);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load comments');
-    } finally {
-      setLoading(false);
-    }
+  const siteId = window.__COMMENTS_SITE_ID__ || '';
+
+  // Load comments on mount
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const data = await api.getComments(siteId);
+        setComments(data);
+        setError(null);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Failed to load');
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
   }, [siteId]);
 
-  // Mutation — also wrapped in useCallback
-  const addComment = useCallback(
-    async (content: string, userId: string, parentId?: string) => {
-      const newComment = await api.postComment(siteId, content, userId, parentId);
-      return newComment;
-    },
-    [siteId]
+  // Stable callback for adding comments
+  const handleAddComment = useCallback(async (body: string) => {
+    if (!token) throw new Error('Not authenticated');
+    const comment = await api.postComment(body, siteId, token);
+    setComments((prev) => [...prev, comment]);
+  }, [siteId, token]);
+
+  return (
+    <div className="cw-font-sans cw-max-w-2xl">
+      <CommentList comments={comments} loading={loading} />
+      {error && <div className="cw-text-red-500 cw-mt-2">{error}</div>}
+      {token && <CommentForm onSubmit={handleAddComment} />}
+    </div>
   );
-
-  // Subscribe to realtime on mount, cleanup on unmount
-  useEffect(() => {
-    loadComments();
-
-    const channel = api.subscribeComments(siteId, (newComment) => {
-      setComments((prev) => [...prev, newComment]);
-    });
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [siteId, loadComments]);
-
-  return { comments, loading, error, addComment, reload: loadComments };
 };
 ```
 
-Key patterns:
-- Three state fields: `data`, `loading`, `error`.
-- `useCallback` for all returned functions — prevents child re-renders.
-- Realtime subscription with cleanup in `useEffect`.
-- Error caught as `unknown`, narrowed with `instanceof`.
-- `reload` exposed so consumers can manually refetch.
+## Паттерны
 
-## Rules summary
+### useState с типизацией
+
+```typescript
+const [comments, setComments] = useState<Comment[]>([]);
+const [user, setUser] = useState<User | null>(null);
+const [loading, setLoading] = useState(true);
+const [error, setError] = useState<string | null>(null);
+```
+
+### useCallback для стабильных ссылок
+
+```typescript
+const handleAddComment = useCallback(async (body: string) => {
+  const comment = await api.postComment(body, siteId, token);
+  setComments((prev) => [...prev, comment]);
+}, [siteId, token]);
+```
+
+### useEffect с cleanup (если нужен polling)
+
+```typescript
+useEffect(() => {
+  const interval = setInterval(async () => {
+    const data = await api.getComments(siteId);
+    setComments(data);
+  }, 30000);
+
+  return () => clearInterval(interval);
+}, [siteId]);
+```
+
+### Error handling
+
+```typescript
+try {
+  await api.postComment(body, siteId, token);
+} catch (err: unknown) {
+  const message = err instanceof Error ? err.message : 'Unknown error';
+  setError(message);
+}
+```
+
+## Rules
 
 | Rule | Correct | Wrong |
 |------|---------|-------|
-| Return type | `{ user, loading }` object | `[user, loading]` tuple |
 | State typing | `useState<User \| null>(null)` | `useState(null)` |
 | Callback stability | `useCallback(fn, [deps])` | inline `async () => ...` |
 | Error typing | `catch (err: unknown)` | `catch (err: any)` |
-| Loading init | `useState(true)` for data hooks | `useState(false)` |
-| Cleanup | `return () => unsubscribe()` | no cleanup |
-| API access | through `services/` layer | direct Supabase calls |
+| Loading init | `useState(true)` | `useState(false)` then set true |
+| API access | через `api/client.ts` | direct fetch() in component |
+| Data updates | functional setter `setComments(prev => [...prev, new])` | `setComments([...comments, new])` |

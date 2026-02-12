@@ -1,26 +1,74 @@
 # UX & Performance
 
-## UX / UI Rules
+## UX / UI Rules (Widget)
 
-1. **Loading indicators** — every async operation (fetching comments, submitting, sending magic link) must have a visible loading state.
-2. **Error messages** — display clear, user-friendly error messages. Never show raw error objects or stack traces.
-3. **Optimistic updates** — add the comment to the UI immediately after submission. If the server rejects it, remove it and show an error.
-4. **Responsive design** — the widget must work on screens from 320px wide and up.
-5. **Empty states** — always show a meaningful message when there are no comments ("No comments yet. Be the first!").
-6. **Disabled states** — submit buttons must be disabled while a request is in flight or when the input is empty.
-7. **Character counter** — the comment form must show a live `{current}/{max}` counter.
+1. **Loading indicators** — каждая async-операция (загрузка комментариев, отправка, логин) имеет видимый loading state.
+2. **Error messages** — понятные сообщения для пользователя. Никаких raw error objects или stack traces.
+3. **Optimistic updates** — комментарий добавляется в UI сразу после отправки. Если сервер отклонит — убрать и показать ошибку.
+4. **Responsive design** — виджет работает от 320px ширины.
+5. **Empty states** — "No comments yet. Be the first!" когда нет комментариев.
+6. **Disabled states** — submit button disabled при пустом input или во время запроса.
+7. **Character counter** — форма показывает `{current}/{max}` счётчик.
 
 ## Performance Rules
 
-1. **Lazy loading** — load comments in batches on scroll (optional, future improvement).
-2. **Bundle size** — target <100KB gzipped. Use tree-shaking, no unnecessary dependencies.
-3. **Caching** — consider React Query or SWR for caching in future iterations.
-4. **Debounce / Throttle** — realtime updates should be throttled to `eventsPerSecond: 10`.
-5. **Cleanup** — all subscriptions (realtime channels, auth listeners) must be removed on component unmount.
+### Widget
 
-## Customization Rules
+| Правило | Целевое значение |
+|---------|-----------------|
+| Bundle size | < 100KB gzipped |
+| First meaningful paint | < 500ms после загрузки widget.js |
+| Comment submit | < 200ms perceived (optimistic) |
 
-1. **CSS variables** — expose CSS custom properties for colors so host sites can override them.
-2. **Themes** — support `light` and `dark` themes via the `WidgetConfig.theme` option.
-3. **Localization** — plan for i18n support in future (optional).
-4. **Public hooks** — expose `useComments` and `useAuth` as part of the public API for advanced users.
+- Widget собирается в один IIFE файл — один HTTP-запрос.
+- Никаких лишних зависимостей. React + React DOM — единственные.
+- Lazy loading для длинных тредов (future).
+
+### Backend
+
+| Правило | Целевое значение |
+|---------|-----------------|
+| GET /api/comments latency | < 50ms (p95) |
+| POST /api/comments latency | < 100ms (p95) |
+| Concurrent connections | 1000+ |
+
+- Fastify — один из самых быстрых Node.js frameworks.
+- Prisma queries с `select` / `include` — только нужные поля.
+- Индексы на все FK и ORDER BY колонки.
+- Rate limiting: 100 req/min на auth, 30 req/min на POST comments.
+- Health endpoint `/health` для мониторинга.
+
+## API Response Format
+
+```typescript
+// Success
+{ "data": { ... } }
+
+// Error
+{ "error": { "message": "...", "code": "VALIDATION_ERROR" } }
+
+// List
+{ "data": [...], "meta": { "total": 42, "page": 1, "limit": 20 } }
+```
+
+## Customization Rules (Widget)
+
+1. **CSS variables** — expose CSS custom properties для цветов, шрифтов.
+2. **Themes** — `light` и `dark` через data-attribute или config.
+3. **Responsive** — виджет адаптируется под контейнер, не под viewport.
+
+```css
+/* widget.css */
+:host {
+  --cw-primary: #3b82f6;
+  --cw-bg: #ffffff;
+  --cw-text: #1f2937;
+  --cw-border: #e5e7eb;
+}
+
+[data-theme="dark"] {
+  --cw-bg: #1f2937;
+  --cw-text: #f9fafb;
+  --cw-border: #374151;
+}
+```

@@ -1,27 +1,33 @@
-# Talksy (Comments Widget) — Application Rules
+# Rules Reference
+
+Правила и примеры кода для Comments App — self-hosted монолитного комментариевого сервиса.
 
 ## Project Rules
 
-1. [Architecture](./architecture.md) — system overview and project structure
-2. [Tech Stack](./tech-stack.md) — technologies, versions, constraints
-3. [Database](./database.md) — schema design, migrations, RLS policies
-4. [ERD Schema](./erd.md) — entity relationship diagram, indexes, triggers, RLS matrix
-5. [Security](./security.md) — security principles, validation, access control
-6. [Checklist & Roadmap](./checklist.md) — pre-publish checklist, future plans
+| # | Файл | Описание |
+|---|------|----------|
+| 1 | [architecture.md](architecture.md) | Структура проекта, слои, зависимости |
+| 2 | [tech-stack.md](tech-stack.md) | Технологии и версии |
+| 3 | [database.md](database.md) | Схема БД (Prisma), таблицы, связи |
+| 4 | [erd.md](erd.md) | ER-диаграмма и связи |
+| 5 | [security.md](security.md) | Аутентификация, авторизация, защита |
+| 6 | [checklist.md](checklist.md) | Чеклист перед релизом, roadmap |
 
 ## Development Rules
 
-7. [Code Style & Notation](./development/code-style.md) — naming, typing, notation, formatting
-8. [Components](./development/components.md) — component structure, props, state management
-9. [API & Hooks](./development/api-and-hooks.md) — API layer rules, hook patterns
-10. [Configuration](./development/configuration.md) — build, styling, environment, utilities
-11. [UX & Performance](./development/ux-performance.md) — UI/UX and performance guidelines
+| # | Файл | Описание |
+|---|------|----------|
+| 7 | [development/code-style.md](development/code-style.md) | Стиль кода, нейминг, TypeScript |
+| 8 | [development/components.md](development/components.md) | Компоненты виджета |
+| 9 | [development/api-and-hooks.md](development/api-and-hooks.md) | Backend API + Widget client + hooks |
+| 10 | [development/configuration.md](development/configuration.md) | Сборка, env, Docker |
+| 11 | [development/ux-performance.md](development/ux-performance.md) | UX, производительность |
 
 ## Code Examples
 
-12. [TypeScript](./examples/typescript/) — models, types, enums, utility types
-13. [React](./examples/react/) — components, hooks, context, entry point
-14. [Supabase](./examples/supabase/) — client, queries, realtime, auth
-15. [SQL](./examples/sql/) — migrations, RLS policies, triggers, indexes
-
-Source: `start_rules.md`
+| # | Раздел | Описание |
+|---|--------|----------|
+| 12 | [examples/server/](examples/server/README.md) | Fastify routes, controllers, services, middleware |
+| 13 | [examples/prisma/](examples/prisma/README.md) | Prisma schema, миграции, запросы |
+| 14 | [examples/react/](examples/react/README.md) | Компоненты виджета, hooks, entry point |
+| 15 | [examples/typescript/](examples/typescript/README.md) | Модели, типы конфигов, утилиты типов |

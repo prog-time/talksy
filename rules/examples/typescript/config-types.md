@@ -1,58 +1,90 @@
 # Config Types
 
-Configuration interfaces for widget settings and site options.
-
 ## SiteSettings
 
-Stored as JSONB in the `sites` table. Represents per-site configuration.
+Хранится как JSONB в таблице `sites`:
 
 ```typescript
 export interface SiteSettings {
   theme: Theme;
-  allow_anonymous: boolean;
-  moderation_mode: 'auto' | 'manual';
-  max_comment_length: number;
+  allowAnonymous: boolean;
+  moderationMode: ModerationMode;
+  maxCommentLength: number;
 }
 ```
 
-Key rules:
-- Every field is required — the database provides defaults, so the client always receives a full object.
-- `theme` uses the `Theme` union type, not a raw string.
-- `moderation_mode` is a literal union, not an enum.
-
-## WidgetConfig
-
-Passed by the host site when initializing the widget. Represents user-facing options.
+## Server Env Config
 
 ```typescript
-export interface WidgetConfig {
-  siteId: string;
-  theme?: Theme;
-  primaryColor?: string;
-  allowReplies?: boolean;
-  maxDepth?: number;
+export interface Env {
+  DATABASE_URL: string;
+  JWT_SECRET: string;
+  PORT: number;
+  NODE_ENV: 'development' | 'production';
+  CORS_ORIGINS: string[];
 }
 ```
 
-Key rules:
-- Only `siteId` is required — everything else has sensible defaults.
-- Optional fields must have default values applied at the component level, not in the type.
-- `primaryColor` accepts any valid CSS color string.
-
-## Separating internal vs external types
+## Widget Config (globals)
 
 ```typescript
-// Internal — used inside the widget codebase
-interface CommentWithMeta extends Comment {
+// Устанавливается через widget-loader.js
+declare global {
+  interface Window {
+    __COMMENTS_API_URL__: string;
+    __COMMENTS_SITE_ID__: string;
+  }
+}
+```
+
+## API Response Types
+
+```typescript
+export interface ApiResponse<T> {
+  data: T;
+}
+
+export interface ApiErrorResponse {
+  error: {
+    message: string;
+    code?: string;
+  };
+}
+
+export interface ApiListResponse<T> {
+  data: T[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+```
+
+## Разделение internal vs external типов
+
+```typescript
+// Shared — используются и на сервере, и в виджете
+export interface Comment { /* ... */ }
+export interface UserPublic { /* ... */ }
+
+// Server-only — не экспортируются в виджет
+interface User { /* passwordHash и другие секретные поля */ }
+interface CreateCommentInput { /* с userId из JWT */ }
+
+// Widget-only — не используются на сервере
+interface CommentWithOptimistic extends Comment {
   isOptimistic: boolean;
   localId: string;
 }
-
-// External — exported as part of the public API
-export interface WidgetConfig { /* ... */ }
 ```
 
-Key rules:
-- Only types needed by consumers are exported from the package.
-- Internal-only types (optimistic state, intermediate transforms) stay unexported.
-- Use `extends` to add internal fields to a base model. Never pollute the base model with UI-only properties.
+## Rules
+
+| Rule | Description |
+|------|-------------|
+| Все поля required в SiteSettings | БД даёт дефолты, клиент всегда получает полный объект |
+| Theme как union type | Не строка, а `'light' \| 'dark'` |
+| ApiResponse generic | Стандартная обёртка для всех ответов |
+| Window globals типизированы | `declare global { interface Window { ... } }` |
+| Server types не экспортируются в виджет | `User` (полная модель) — только на сервере |

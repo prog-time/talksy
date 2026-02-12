@@ -1,33 +1,107 @@
 # Security
 
-## Core Principles
+## Принципы
 
-1. **No secret keys in client code.** Only the Supabase ANON KEY (public by design) is used on the frontend.
-2. **RLS on every table.** No table must exist without Row-Level Security enabled.
-3. **Double validation.** All data must be validated both on the client (UX) and in the database (CHECK constraints).
-4. **XSS protection.** User-generated content must be rendered via React's default escaping (`{content}`). Never use `dangerouslySetInnerHTML`.
+1. **Вся авторизация на сервере** — widget не содержит бизнес-логику доступа.
+2. **JWT для аутентификации** — stateless, короткий TTL.
+3. **Никаких секретов в клиентском коде** — widget не знает о DB, JWT secret и т.д.
+4. **Валидация на двух уровнях** — JSON Schema на входе + Prisma constraints в БД.
+5. **Rate limiting** — защита от спама и DDoS.
 
-## RLS Policy Rules
+## Аутентификация (JWT)
 
-- `sites`: read-only for everyone. No public write access.
-- `users`: users can SELECT and UPDATE only their own rows (`auth.uid() = id`).
-- `comments`:
-  - SELECT: everyone (no restriction).
-  - INSERT: authenticated users only, and `user_id` must match `auth.uid()`.
-  - UPDATE/DELETE: only the author (`auth.uid() = user_id`).
+| Параметр | Значение |
+|----------|----------|
+| Алгоритм | HS256 |
+| TTL access token | 15 минут |
+| TTL refresh token | 7 дней |
+| Хранение на клиенте | httpOnly cookie (preferred) или localStorage |
+| Payload | `{ userId, email, role }` |
 
-## Validation Rules
+### Правила
 
-| What                  | Client-side                          | Database-side                                    |
-|-----------------------|--------------------------------------|--------------------------------------------------|
-| Comment content       | `validateComment()` in utils         | `CHECK (length(content) > 0 AND length(content) <= 1000)` |
-| Comment status        | not user-editable                    | `CHECK (status IN ('pending', 'approved', 'rejected'))` |
-| Spam detection        | regex patterns in `validators.ts`    | —                                                |
-| Email format          | `<input type="email" required>`      | handled by Supabase Auth                         |
+- JWT secret берётся из `JWT_SECRET` env переменной (минимум 32 символа).
+- Refresh token хранится в БД или отдельной таблице (для возможности отзыва).
+- При логауте — инвалидация refresh token.
+- Пароли хешируются через `bcryptjs` с salt rounds = 12.
 
-## Security Recommendations
+## Авторизация (Server-side)
 
-- Never commit `.env` with real keys.
-- Use `SECURITY DEFINER` only for functions that need elevated access (e.g., auto-creating user records on sign-up).
-- Do not expose service role keys in any client-side code.
-- Sanitize all user inputs before rendering even though React escapes by default — defense in depth.
+Авторизация реализована в middleware и controllers:
+
+```typescript
+// middleware/auth.middleware.ts — проверяет JWT и добавляет user в request
+// controllers/*.ts — проверяют роль и владельца ресурса
+```
+
+| Правило | Реализация |
+|---------|------------|
+| Чтение комментариев — все | Нет middleware на GET /api/comments |
+| Создание — аутентифицированные | `auth.middleware` на POST |
+| Редактирование — автор | Controller проверяет `comment.userId === req.user.userId` |
+| Удаление — автор или ADMIN | Controller проверяет владельца или `role === 'ADMIN'` |
+| Управление сайтами — ADMIN | `auth.middleware` + проверка `role === 'ADMIN'` |
+
+## Валидация входных данных
+
+### JSON Schema (Fastify)
+
+```typescript
+const createCommentSchema = {
+  body: {
+    type: 'object',
+    required: ['body', 'siteId'],
+    properties: {
+      body: { type: 'string', minLength: 1, maxLength: 2000 },
+      siteId: { type: 'string', format: 'uuid' },
+      parentId: { type: 'string', format: 'uuid' },
+    },
+    additionalProperties: false,
+  },
+};
+```
+
+### Database constraints (Prisma)
+
+- `body` — NOT NULL, длина ограничена CHECK constraint.
+- `email` — UNIQUE constraint.
+- FK — CASCADE delete, не бывает orphaned records.
+
+## Защита от атак
+
+| Угроза | Защита |
+|--------|--------|
+| XSS | React escaping по умолчанию. Никогда `dangerouslySetInnerHTML`. Санитизация на сервере. |
+| SQL Injection | Prisma — параметризованные запросы. Никаких raw SQL с интерполяцией. |
+| CSRF | CORS — только разрешённые домены. SameSite cookie. |
+| Brute force | Rate limiting: `@fastify/rate-limit` (100 req/min на auth endpoints). |
+| JWT theft | Короткий TTL, httpOnly cookies, refresh token rotation. |
+| Mass assignment | `additionalProperties: false` в JSON Schema. Prisma `select` для контроля полей. |
+| Spam | Rate limiting + опциональная модерация (MVP v2). |
+
+## CORS
+
+```typescript
+fastify.register(cors, {
+  origin: (origin, callback) => {
+    // Проверка origin по списку разрешённых доменов из sites.domain
+    callback(null, isAllowed);
+  },
+  credentials: true,
+});
+```
+
+## Environment
+
+```bash
+# .env.example
+DATABASE_URL=postgresql://user:pass@localhost:5432/comments
+JWT_SECRET=your-secret-key-min-32-chars
+PORT=3000
+NODE_ENV=production
+CORS_ORIGINS=https://example.com,https://blog.example.com
+```
+
+- `.env` в `.gitignore` — никогда не коммитить.
+- `.env.example` — шаблон без реальных значений.
+- Валидация env при старте — сервер не запускается без обязательных переменных.

@@ -1,75 +1,131 @@
 # Models
 
-Data model interfaces representing database entities. All models live in `src/types/index.ts`.
+## Shared types (используются и на сервере, и в виджете)
 
-## Comment
+### Comment
 
 ```typescript
 export interface Comment {
   id: string;
-  site_id: string;
-  parent_id?: string | null;
-  user_id: string;
-  content: string;
-  created_at: string;
-  updated_at?: string;
+  body: string;
+  siteId: string;
+  userId: string;
+  parentId?: string | null;
   status: CommentStatus;
-  user?: User;
+  createdAt: string;
+  updatedAt: string;
+  user?: UserPublic;
   replies?: Comment[];
 }
 ```
 
-Key rules:
-- `parent_id` is optional AND nullable — supports both threaded and flat comments.
-- `user` is optional because it comes from a join and may not always be loaded.
-- `replies` is optional — only populated when building a tree structure.
-- `status` uses the `CommentStatus` union type (see [Enums & Unions](./enums-and-unions.md)).
+### UserPublic (для клиента)
 
-## User
+```typescript
+export interface UserPublic {
+  id: string;
+  displayName: string;
+  avatarUrl?: string;
+}
+```
+
+### Site
+
+```typescript
+export interface Site {
+  id: string;
+  slug: string;
+  name: string;
+  domain: string;
+  settings: SiteSettings;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+## Server-only types
+
+### User (полная модель, только на сервере)
 
 ```typescript
 export interface User {
   id: string;
   email: string;
-  display_name?: string;
-  avatar_url?: string;
-  created_at: string;
+  passwordHash: string;
+  displayName: string;
+  avatarUrl?: string;
+  role: Role;
+  createdAt: string;
+  updatedAt: string;
 }
 ```
 
-Key rules:
-- `display_name` and `avatar_url` are optional — not every user fills them in.
-- `id` maps to `auth.users.id` in Supabase.
-- Do not add sensitive fields (password hashes, tokens) to this interface — they never leave the server.
-
-## Site
+### DTOs (Data Transfer Objects)
 
 ```typescript
-export interface Site {
-  id: string;
-  name: string;
-  domain: string;
-  settings: SiteSettings;
-  created_at: string;
+export interface CreateCommentDto {
+  body: string;
+  siteId: string;
+  parentId?: string;
+}
+
+export interface UpdateCommentDto {
+  body?: string;
+}
+
+export interface CreateCommentInput extends CreateCommentDto {
+  userId: string;
+}
+
+export interface RegisterDto {
+  email: string;
+  password: string;
+  displayName: string;
+}
+
+export interface LoginDto {
+  email: string;
+  password: string;
+}
+
+export interface GetCommentsQuery {
+  siteId: string;
+  page?: number;
+  limit?: number;
 }
 ```
 
-Key rules:
-- `settings` is a structured object, not a raw `Record` or `any`. Always use the `SiteSettings` interface.
-- `domain` is unique per site.
+### JWT Payload
+
+```typescript
+export interface JwtPayload {
+  userId: string;
+  email: string;
+  role: Role;
+}
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+```
 
 ## Relationships
 
 ```
 Site  1 ──── * Comment
 User  1 ──── * Comment
-Comment 1 ──── * Comment  (parent_id → self-reference)
+Comment 1 ──── * Comment  (parentId → self-reference)
 ```
 
-## Model Design Rules
+## Rules
 
-- Every model interface must mirror its database table columns exactly (same names, snake_case).
-- Optional database columns → optional interface fields (`?`).
-- Joined/computed fields (e.g., `user`, `replies`) are always optional.
-- Timestamps are `string` (ISO 8601 from Supabase), not `Date`.
-- Never use `any` in model definitions.
+| Rule | Description |
+|------|-------------|
+| camelCase fields | Prisma модели маппятся в camelCase |
+| UserPublic vs User | Клиент видит только public поля (без passwordHash) |
+| DTOs для входных данных | Отдельные интерфейсы для create/update |
+| Input extends Dto | `CreateCommentInput` добавляет `userId` (из JWT) |
+| Optional = nullable | `parentId?: string \| null` для nullable FK |
+| Timestamps as string | ISO 8601 строки, не Date объекты |
+| Никогда `any` | `unknown` + type narrowing |

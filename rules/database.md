@@ -1,64 +1,156 @@
 # Database
 
-## Core Entities
+## Обзор
 
-The database has three tables: `sites`, `users`, `comments`.
+PostgreSQL 15+, управление схемой через Prisma. Три основные таблицы: `sites`, `users`, `comments`.
+
+## Prisma Schema
+
+```prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Site {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  name      String
+  domain    String
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  comments Comment[]
+
+  @@map("sites")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  displayName  String   @map("display_name")
+  avatarUrl    String?  @map("avatar_url")
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  comments Comment[]
+
+  @@map("users")
+}
+
+model Comment {
+  id        String        @id @default(uuid()) @db.Uuid
+  body      String
+  siteId    String        @map("site_id") @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  parentId  String?       @map("parent_id") @db.Uuid
+  status    CommentStatus @default(VISIBLE)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  site    Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent  Comment? @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+
+  @@index([siteId])
+  @@index([parentId])
+  @@index([userId])
+  @@index([createdAt(sort: Desc)])
+  @@map("comments")
+}
+
+enum Role {
+  USER
+  ADMIN
+
+  @@map("role")
+}
+
+enum CommentStatus {
+  VISIBLE
+  HIDDEN
+  DELETED
+
+  @@map("comment_status")
+}
+```
+
+## Таблицы
 
 ### sites
-| Column     | Type          | Constraints                     |
-|------------|---------------|---------------------------------|
-| id         | UUID          | PK, auto-generated              |
-| name       | TEXT          | NOT NULL                        |
-| domain     | TEXT          | NOT NULL, UNIQUE                |
-| settings   | JSONB         | default settings object         |
-| created_at | TIMESTAMPTZ   | DEFAULT NOW()                   |
 
-### users (extends auth.users)
-| Column       | Type        | Constraints                          |
-|--------------|-------------|--------------------------------------|
-| id           | UUID        | PK, FK → auth.users(id) ON DELETE CASCADE |
-| email        | TEXT        | NOT NULL                             |
-| display_name | TEXT        | nullable                             |
-| avatar_url   | TEXT        | nullable                             |
-| created_at   | TIMESTAMPTZ | DEFAULT NOW()                        |
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| id | UUID (PK) | Уникальный идентификатор |
+| slug | VARCHAR UNIQUE | URL-slug сайта (например, `blog`) |
+| name | VARCHAR | Отображаемое имя |
+| domain | VARCHAR | Домен сайта (для CORS) |
+| settings | JSONB | Настройки: тема, модерация, лимиты |
+| created_at | TIMESTAMPTZ | Дата создания |
+| updated_at | TIMESTAMPTZ | Дата обновления |
+
+### users
+
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| id | UUID (PK) | Уникальный идентификатор |
+| email | VARCHAR UNIQUE | Email пользователя |
+| password_hash | VARCHAR | Хеш пароля (bcrypt) |
+| display_name | VARCHAR | Отображаемое имя |
+| avatar_url | VARCHAR? | URL аватарки |
+| role | ENUM (USER, ADMIN) | Роль пользователя |
+| created_at | TIMESTAMPTZ | Дата создания |
+| updated_at | TIMESTAMPTZ | Дата обновления |
 
 ### comments
-| Column     | Type        | Constraints                                        |
-|------------|-------------|----------------------------------------------------|
-| id         | UUID        | PK, auto-generated                                 |
-| site_id    | UUID        | NOT NULL, FK → sites(id) ON DELETE CASCADE         |
-| parent_id  | UUID        | nullable, FK → comments(id) ON DELETE CASCADE      |
-| user_id    | UUID        | NOT NULL, FK → users(id) ON DELETE CASCADE         |
-| content    | TEXT        | NOT NULL, CHECK length 1–1000                      |
-| status     | TEXT        | NOT NULL, DEFAULT 'approved', CHECK IN (pending, approved, rejected) |
-| created_at | TIMESTAMPTZ | DEFAULT NOW()                                      |
-| updated_at | TIMESTAMPTZ | DEFAULT NOW(), auto-updated via trigger            |
 
-## Required Indexes
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| id | UUID (PK) | Уникальный идентификатор |
+| body | TEXT | Текст комментария |
+| site_id | UUID (FK -> sites) | Сайт |
+| user_id | UUID (FK -> users) | Автор |
+| parent_id | UUID? (FK -> comments) | Родительский комментарий (для тредов) |
+| status | ENUM | VISIBLE / HIDDEN / DELETED |
+| created_at | TIMESTAMPTZ | Дата создания |
+| updated_at | TIMESTAMPTZ | Дата обновления |
 
-- `idx_comments_site_id` on `comments(site_id)`
-- `idx_comments_parent_id` on `comments(parent_id)`
-- `idx_comments_user_id` on `comments(user_id)`
-- `idx_comments_created_at` on `comments(created_at DESC)`
+## Индексы
 
-## RLS Policies
+| Индекс | Таблица | Колонка | Тип | Назначение |
+|--------|---------|---------|-----|------------|
+| idx_comments_site_id | comments | site_id | B-tree | Выборка по сайту |
+| idx_comments_parent_id | comments | parent_id | B-tree | Загрузка тредов |
+| idx_comments_user_id | comments | user_id | B-tree | Комментарии пользователя |
+| idx_comments_created_at | comments | created_at DESC | B-tree | Сортировка по дате |
 
-All tables must have RLS enabled. Policy summary:
+## Правила авторизации (Server-side)
 
-| Table    | SELECT        | INSERT                          | UPDATE                | DELETE                |
-|----------|---------------|---------------------------------|-----------------------|-----------------------|
-| sites    | everyone      | —                               | —                     | —                     |
-| users    | own data only | auto (trigger on auth.users)    | own data only         | —                     |
-| comments | everyone      | authenticated, own user_id only | own comments only     | own comments only     |
+Авторизация реализована в middleware и controllers, не на уровне БД.
 
-## Trigger Rules
+| Действие | Правило |
+|----------|---------|
+| Чтение комментариев | Все (без аутентификации) |
+| Создание комментария | Аутентифицированный пользователь |
+| Редактирование комментария | Только автор |
+| Удаление комментария | Автор или ADMIN |
+| Управление сайтами | Только ADMIN |
 
-- `updated_at` on `comments` must auto-update on every UPDATE via a `BEFORE UPDATE` trigger.
-- A new record in `public.users` must be auto-created when a new `auth.users` row is inserted (via `AFTER INSERT` trigger with `SECURITY DEFINER`).
+## Правила миграций
 
-## Migration Conventions
-
-- Migration files live in `migrations/`.
-- File naming: `NNN_description.sql` (e.g., `001_initial_schema.sql`).
-- Each migration must be idempotent where possible (`CREATE TABLE IF NOT EXISTS`, `CREATE OR REPLACE FUNCTION`).
-- Never drop tables or columns without an explicit migration step.
+| Правило | Описание |
+|---------|----------|
+| Инструмент | `prisma migrate dev` (разработка), `prisma migrate deploy` (production) |
+| Нейминг | Prisma генерирует автоматически: `YYYYMMDDHHMMSS_description` |
+| Каскады | FK всегда с `onDelete: Cascade` |
+| Timestamps | Все даты — `@db.Timestamptz` |
+| Mapping | Prisma camelCase -> snake_case в БД через `@map` |
+| Enum mapping | `@@map` для snake_case имён в БД |

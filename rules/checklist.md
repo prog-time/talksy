@@ -1,44 +1,64 @@
-# Checklist & Roadmap
+# Checklist
 
-## Pre-Publish Checklist
+## Pre-release
 
-- [ ] All dependencies in package.json are up to date
-- [ ] TypeScript types are correct and exported
-- [ ] README.md is complete and clear
-- [ ] .env.example is created with placeholder values
-- [ ] SQL migrations are tested on a fresh Supabase project
-- [ ] Widget builds without errors (`npm run build`)
-- [ ] Bundle size is under 100KB gzipped
-- [ ] RLS policies are configured and tested
-- [ ] Realtime subscriptions work reliably
-- [ ] Integration tested on a real website
-- [ ] MIT license file is present
-- [ ] .gitignore excludes .env, node_modules, dist
-- [ ] GitHub Actions for CI/CD (optional)
+- [ ] Все зависимости зафиксированы в `package.json`
+- [ ] TypeScript: `strict: true`, нет `any`, нет `@ts-ignore`
+- [ ] Prisma schema валидна: `npx prisma validate`
+- [ ] Миграции применяются чисто: `npx prisma migrate deploy`
+- [ ] `.env.example` содержит все переменные с описанием
+- [ ] `.env` в `.gitignore`
+- [ ] JWT_SECRET минимум 32 символа
+- [ ] Rate limiting настроен на auth endpoints
+- [ ] CORS настроен с whitelist доменов
+- [ ] Widget собирается в один файл < 100KB gzipped
+- [ ] `widget-loader.js` работает с атрибутом `data-site`
+- [ ] Docker: `docker-compose up` запускает всё с нуля
+- [ ] Dockerfile использует multi-stage build
+- [ ] Health endpoint `/health` отвечает 200
+- [ ] README с инструкциями установки и запуска
+- [ ] Seed скрипт создаёт тестовые данные
+- [ ] `create-site` скрипт работает из CLI
 
-## Future Improvements
+## Security Checklist
 
-### 1. Comment Moderation
-- Admin panel for moderation
-- Automatic spam filter
-- Report system
+- [ ] Пароли хешируются bcrypt (salt rounds >= 12)
+- [ ] JWT secret не в коде
+- [ ] Нет `dangerouslySetInnerHTML`
+- [ ] Prisma — нет raw SQL с интерполяцией строк
+- [ ] JSON Schema с `additionalProperties: false`
+- [ ] Проверка владельца ресурса при UPDATE/DELETE
+- [ ] ADMIN-only routes защищены middleware
 
-### 2. Reply Functionality
-- Threaded comment structure
-- User mentions (@mentions)
-- Reply notifications
+## Roadmap
 
-### 3. Extended Authentication
-- OAuth via GitHub
-- Anonymous comments with CAPTCHA
-- Two-factor authentication
+### MVP v1
 
-### 4. Analytics
-- Comment counter
-- Activity statistics
-- Data export
+- [ ] Backend: Fastify + Prisma
+- [ ] Auth: JWT (email + password)
+- [ ] CRUD комментариев
+- [ ] Вложенные треды
+- [ ] Widget (React)
+- [ ] Widget-loader скрипт
+- [ ] Docker deployment
+- [ ] CLI: init, migrate, create-site
 
-### 5. Integrations
-- Webhooks for events
-- REST API for external applications
-- Plugins for popular CMS platforms (WordPress, Webflow)
+### MVP v2
+
+- [ ] Admin панель (управление сайтами, модерация)
+- [ ] OAuth (GitHub, Google)
+- [ ] Realtime (SSE или WebSocket)
+- [ ] Модерация комментариев (автомод + ручная)
+- [ ] Webhook notifications
+- [ ] Markdown в комментариях
+- [ ] Реакции (лайки)
+
+### Future
+
+- [ ] `npx comments-app init` — полный CLI setup
+- [ ] Plugin system
+- [ ] Analytics dashboard
+- [ ] Email уведомления
+- [ ] Импорт из Disqus
+- [ ] i18n
+- [ ] S3 для аватарок

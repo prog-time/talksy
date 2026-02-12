@@ -1,68 +1,158 @@
-# System Architecture
+# Architecture
 
-## Project Overview
+## Обзор
 
-Talksy is a modern, lightweight open-source comments widget that can be easily integrated into any website via npm or CDN. The widget communicates directly with a cloud database without requiring a dedicated server.
-
-## High-Level Architecture
+Self-hosted монолитный комментариевый сервис. Один npm-пакет включает backend, widget, admin, миграции, сборку и конфиги.
 
 ```
-[Website Owner's Site]
-   ↓
-[JS Widget (React + built-in API)]
-   ├─ api.getComments()        → load comments
-   ├─ api.postComment()        → submit a comment
-   ├─ api.login()              → authenticate via magic link
-   └─ api.subscribeComments()  → realtime updates
-   ↓
-[Cloud DB (Supabase/PostgreSQL)]
-   ├─ Tables: Comments, Users, Sites
-   └─ Realtime → push new comments to all clients
+Сайт владельца          Comments App Server          PostgreSQL
+┌──────────────┐       ┌─────────────────────┐       ┌──────────┐
+│  <script>    │──────>│  Fastify API        │──────>│  Prisma  │
+│  widget-     │       │  /api/comments      │       │  Schema  │
+│  loader.js   │       │  /api/auth          │       │          │
+│              │<──────│  /api/sites         │<──────│  3 tables│
+│  Widget UI   │       │  static: widget.js  │       └──────────┘
+└──────────────┘       └─────────────────────┘
 ```
 
-## Project Structure
+## Структура проекта
 
 ```
-comments-widget/
-├─ package.json
-├─ tsconfig.json
-├─ vite.config.ts
-├─ .env                    # DB URL, Realtime and Auth keys
-├─ .env.example            # Example configuration
-├─ public/                 # static files
-├─ src/
-│   ├─ index.ts            # widget entry point
-│   ├─ App.tsx             # main widget component
-│   ├─ components/         # UI components
-│   │   ├─ CommentForm.tsx
-│   │   ├─ CommentList.tsx
-│   │   ├─ CommentItem.tsx
-│   │   └─ AuthButton.tsx
-│   ├─ hooks/              # custom hooks
-│   │   ├─ useComments.ts
-│   │   └─ useAuth.ts
-│   ├─ services/           # mini-API layer
-│   │   ├─ api.ts          # get/post comments, login, logout
-│   │   ├─ db.ts           # Supabase client initialization
-│   │   └─ realtime.ts     # Realtime DB connection
-│   ├─ styles/             # CSS/Tailwind
-│   │   └─ index.css
-│   ├─ types/              # TypeScript types
-│   │   └─ index.ts
-│   └─ utils/              # utilities
-│       ├─ formatDate.ts
-│       └─ validators.ts
-├─ migrations/             # SQL migrations
-│   └─ 001_initial_schema.sql
-└─ README.md
+comments-app/
+│
+├── package.json
+├── tsconfig.json
+├── .env.example
+├── docker-compose.yml
+├── Dockerfile
+│
+├── prisma/
+│   ├── schema.prisma
+│   └── migrations/
+│
+├── src/
+│   ├── server/
+│   │   ├── index.ts              # точка входа backend
+│   │   ├── app.ts                # инициализация Fastify
+│   │   ├── routes/
+│   │   │   ├── comments.ts
+│   │   │   ├── auth.ts
+│   │   │   └── health.ts
+│   │   ├── controllers/
+│   │   │   ├── comments.controller.ts
+│   │   │   └── auth.controller.ts
+│   │   ├── services/
+│   │   │   ├── comments.service.ts
+│   │   │   └── auth.service.ts
+│   │   ├── middleware/
+│   │   │   ├── auth.middleware.ts
+│   │   │   └── rate-limit.ts
+│   │   ├── utils/
+│   │   │   ├── jwt.ts
+│   │   │   └── logger.ts
+│   │   └── config/
+│   │       └── env.ts
+│   │
+│   ├── widget/
+│   │   ├── main.tsx              # точка входа виджета
+│   │   ├── App.tsx
+│   │   ├── components/
+│   │   │   ├── CommentList.tsx
+│   │   │   ├── CommentForm.tsx
+│   │   │   └── CommentItem.tsx
+│   │   ├── api/
+│   │   │   └── client.ts         # fetch к backend
+│   │   └── styles/
+│   │       └── widget.css
+│   │
+│   └── admin/                    # MVP v2
+│       ├── main.tsx
+│       └── pages/
+│
+├── public/
+│   └── widget-loader.js          # скрипт для подключения на сайт
+│
+├── dist/
+│   ├── server/
+│   └── widget/
+│
+└── scripts/
+    ├── build-widget.ts
+    ├── seed.ts
+    └── create-site.ts
 ```
 
-## Architecture Rules
+## Слои и зависимости
 
-- The widget must work as a standalone embeddable unit — no server dependency.
-- All communication goes through the Supabase client SDK directly from the browser.
-- The `services/` layer is the only place that interacts with Supabase. Components and hooks must never call Supabase directly.
-- Hooks in `hooks/` are the only bridge between `services/` and `components/`. Components must not import from `services/`.
-- The `types/` directory is the single source of truth for all shared TypeScript interfaces.
-- One component per file. File name must match the exported component name.
-- Utilities in `utils/` must be pure functions with no side effects.
+### Backend (src/server/)
+
+```
+routes → controllers → services → Prisma Client → PostgreSQL
+                  ↓
+            middleware (auth, rate-limit)
+```
+
+| Слой | Ответственность |
+|------|-----------------|
+| `routes/` | Определение эндпоинтов, валидация входных данных (JSON Schema) |
+| `controllers/` | Обработка request/response, вызов сервисов, формирование ответа |
+| `services/` | Бизнес-логика, работа с Prisma, никаких HTTP-объектов |
+| `middleware/` | Аутентификация (JWT), rate limiting, CORS |
+| `utils/` | Чистые утилиты: JWT, logger |
+| `config/` | Парсинг и валидация env переменных |
+
+### Widget (src/widget/)
+
+```
+components → api/client.ts → fetch() → Backend API
+```
+
+| Слой | Ответственность |
+|------|-----------------|
+| `components/` | UI компоненты виджета |
+| `api/client.ts` | HTTP-клиент к backend API |
+| `styles/` | CSS виджета (TailwindCSS) |
+
+### Admin (src/admin/) — MVP v2
+
+Отдельное React-приложение для управления сайтами, модерации, аналитики.
+
+## Правила архитектуры
+
+| # | Правило |
+|---|---------|
+| 1 | **Единственная точка доступа к БД** — только `src/server/services/` через Prisma Client |
+| 2 | **Controllers не знают о Prisma** — работают только через services |
+| 3 | **Widget не знает о backend-деталях** — общается только через `api/client.ts` |
+| 4 | **Services не знают о HTTP** — не принимают request/reply, только чистые данные |
+| 5 | **Один компонент = один файл**, имя файла = имя компонента |
+| 6 | **Middleware — чистые функции** Fastify preHandler, без бизнес-логики |
+| 7 | **Нет циклических импортов** между слоями |
+| 8 | **Widget собирается в один файл** `dist/widget/widget.js` и отдаётся как статика |
+
+## Потоки данных
+
+### Отправка комментария
+
+```
+Widget CommentForm
+  → api/client.ts POST /api/comments
+    → auth.middleware (проверка JWT)
+    → comments.controller (валидация)
+      → comments.service (бизнес-логика)
+        → Prisma create()
+    → 201 { comment }
+  → Widget обновляет список
+```
+
+### Загрузка виджета на сайт
+
+```
+1. Владелец вставляет: <script src="https://host/widget-loader.js" data-site="blog">
+2. widget-loader.js:
+   - создаёт контейнер <div>
+   - загружает widget.js
+   - передаёт siteId
+3. Widget рендерится в контейнер
+4. Widget делает GET /api/comments?siteId=blog
+```

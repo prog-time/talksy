@@ -1,111 +1,100 @@
-# Database ERD
+# Entity Relationship Diagram
 
-## Entity Relationship Diagram
+## ER-диаграмма
 
 ```mermaid
 erDiagram
-    auth_users {
-        UUID id PK
-        TEXT email
-        JSONB raw_user_meta_data
-        TIMESTAMPTZ created_at
-    }
+    sites ||--o{ comments : "has many"
+    users ||--o{ comments : "has many"
+    comments ||--o{ comments : "has replies"
 
     sites {
-        UUID id PK
-        TEXT name "NOT NULL"
-        TEXT domain "NOT NULL, UNIQUE"
-        JSONB settings "default settings object"
-        TIMESTAMPTZ created_at "DEFAULT NOW()"
+        uuid id PK
+        varchar slug UK
+        varchar name
+        varchar domain
+        jsonb settings
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     users {
-        UUID id PK, FK "→ auth.users(id) ON DELETE CASCADE"
-        TEXT email "NOT NULL"
-        TEXT display_name "nullable"
-        TEXT avatar_url "nullable"
-        TIMESTAMPTZ created_at "DEFAULT NOW()"
+        uuid id PK
+        varchar email UK
+        varchar password_hash
+        varchar display_name
+        varchar avatar_url
+        enum role
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     comments {
-        UUID id PK
-        UUID site_id FK "NOT NULL → sites(id) ON DELETE CASCADE"
-        UUID parent_id FK "nullable → comments(id) ON DELETE CASCADE"
-        UUID user_id FK "NOT NULL → users(id) ON DELETE CASCADE"
-        TEXT content "NOT NULL, CHECK length 1-1000"
-        TEXT status "NOT NULL, DEFAULT approved, CHECK IN (pending, approved, rejected)"
-        TIMESTAMPTZ created_at "DEFAULT NOW()"
-        TIMESTAMPTZ updated_at "DEFAULT NOW(), auto-updated via trigger"
+        uuid id PK
+        text body
+        uuid site_id FK
+        uuid user_id FK
+        uuid parent_id FK
+        enum status
+        timestamptz created_at
+        timestamptz updated_at
     }
-
-    auth_users ||--|| users : "trigger: on_auth_user_created"
-    sites ||--o{ comments : "site_id"
-    users ||--o{ comments : "user_id"
-    comments ||--o{ comments : "parent_id (self-ref)"
 ```
 
-## Relationships
+## Связи
 
-| Relationship | Type | FK Column | ON DELETE |
-|---|---|---|---|
-| `auth.users` → `users` | one-to-one | `users.id` | CASCADE |
-| `sites` → `comments` | one-to-many | `comments.site_id` | CASCADE |
-| `users` → `comments` | one-to-many | `comments.user_id` | CASCADE |
-| `comments` → `comments` | one-to-many (self) | `comments.parent_id` | CASCADE |
+| Связь | Тип | Описание |
+|-------|-----|----------|
+| `sites` -> `comments` | 1:N | У сайта много комментариев |
+| `users` -> `comments` | 1:N | У пользователя много комментариев |
+| `comments` -> `comments` | 1:N (self) | Комментарий может иметь ответы (parent_id) |
 
-## Cardinality Legend
+## Каскады
 
-```
-||--||   one-to-one     (auth_users ↔ users)
-||--o{   one-to-many    (sites ↔ comments, users ↔ comments)
-```
+| FK | onDelete |
+|----|----------|
+| `comments.site_id -> sites.id` | CASCADE — удаление сайта удаляет все комментарии |
+| `comments.user_id -> users.id` | CASCADE — удаление пользователя удаляет его комментарии |
+| `comments.parent_id -> comments.id` | CASCADE — удаление родителя удаляет ветку |
 
-## Indexes
+## Индексы
 
 ```mermaid
 graph LR
-    subgraph comments indexes
-        A[idx_comments_site_id] --> B["comments(site_id)"]
-        C[idx_comments_parent_id] --> D["comments(parent_id)"]
-        E[idx_comments_user_id] --> F["comments(user_id)"]
-        G[idx_comments_created_at] --> H["comments(created_at DESC)"]
-    end
+    A[comments] --> B[idx_site_id]
+    A --> C[idx_parent_id]
+    A --> D[idx_user_id]
+    A --> E[idx_created_at DESC]
 ```
 
-## Triggers
+## Матрица доступа (Server-side)
+
+| Действие | Неаутентифицированный | USER | ADMIN |
+|----------|-----------------------|------|-------|
+| GET comments | Yes | Yes | Yes |
+| POST comment | No | Yes | Yes |
+| PUT own comment | No | Yes | Yes |
+| PUT any comment | No | No | Yes |
+| DELETE own comment | No | Yes | Yes |
+| DELETE any comment | No | No | Yes |
+| GET /api/sites | No | No | Yes |
+| POST /api/sites | No | No | Yes |
+
+## Поток данных
 
 ```mermaid
-flowchart LR
-    subgraph Auto-create user profile
-        A1[INSERT into auth.users] -->|AFTER INSERT| B1[handle_new_user]
-        B1 -->|INSERT| C1[public.users]
-    end
+sequenceDiagram
+    participant W as Widget
+    participant S as Fastify Server
+    participant P as Prisma
+    participant DB as PostgreSQL
 
-    subgraph Auto-update timestamp
-        A2[UPDATE comments] -->|BEFORE UPDATE| B2[update_updated_at_column]
-        B2 -->|SET updated_at = NOW| C2[comments row]
-    end
-```
-
-## RLS Access Matrix
-
-```mermaid
-block-beta
-    columns 5
-
-    block:header:5
-        H1["Table"] H2["SELECT"] H3["INSERT"] H4["UPDATE"] H5["DELETE"]
-    end
-
-    block:sites_row:5
-        S1["sites"] S2["everyone"] S3["—"] S4["—"] S5["—"]
-    end
-
-    block:users_row:5
-        U1["users"] U2["own only"] U3["auto (trigger)"] U4["own only"] U5["—"]
-    end
-
-    block:comments_row:5
-        C1["comments"] C2["everyone"] C3["auth + own uid"] C4["author only"] C5["author only"]
-    end
+    W->>S: POST /api/comments {body, siteId}
+    S->>S: auth.middleware (JWT)
+    S->>S: validate input
+    S->>P: prisma.comment.create()
+    P->>DB: INSERT INTO comments
+    DB-->>P: comment row
+    P-->>S: Comment object
+    S-->>W: 201 {comment + user}
 ```

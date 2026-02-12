@@ -2,24 +2,27 @@
 
 ## Naming Conventions
 
-| Entity               | Convention       | Example                              |
-|----------------------|------------------|--------------------------------------|
-| Component            | PascalCase       | `CommentItem`, `AuthButton`          |
-| Component file       | PascalCase.tsx   | `CommentItem.tsx`, `AuthButton.tsx`   |
-| Hook                 | camelCase, `use` prefix | `useAuth`, `useComments`       |
-| Hook file            | camelCase.ts     | `useAuth.ts`, `useComments.ts`       |
-| Utility function     | camelCase        | `formatDate`, `validateComment`      |
-| Utility file         | camelCase.ts     | `formatDate.ts`, `validators.ts`     |
-| Interface            | PascalCase       | `Comment`, `User`, `WidgetConfig`    |
-| Props interface      | PascalCase + Props | `CommentFormProps`, `CommentItemProps` |
-| Constants            | UPPER_SNAKE_CASE | `MAX_COMMENT_LENGTH`, `DEFAULT_THEME`|
-| CSS class prefix     | `cw-`            | `cw-text-sm`, `cw-bg-white`         |
-| Env variables        | VITE_ + UPPER_SNAKE_CASE | `VITE_SUPABASE_URL`         |
-| DB table             | snake_case, plural | `comments`, `users`, `sites`       |
-| DB column            | snake_case       | `site_id`, `created_at`, `display_name` |
-| DB index             | `idx_` prefix    | `idx_comments_site_id`               |
-| SQL function         | snake_case       | `update_updated_at_column`           |
-| Migration file       | `NNN_description.sql` | `001_initial_schema.sql`        |
+| Entity | Convention | Example |
+|--------|-----------|---------|
+| Component (widget) | PascalCase | `CommentItem`, `CommentForm` |
+| Component file | PascalCase.tsx | `CommentItem.tsx` |
+| Controller | camelCase + `.controller.ts` | `comments.controller.ts` |
+| Service | camelCase + `.service.ts` | `comments.service.ts` |
+| Route | camelCase + `.ts` | `comments.ts`, `auth.ts` |
+| Middleware | camelCase + `.ts` | `auth.middleware.ts` |
+| Utility function | camelCase | `formatDate`, `verifyToken` |
+| Utility file | camelCase.ts | `jwt.ts`, `logger.ts` |
+| Interface | PascalCase | `Comment`, `User`, `CreateCommentDto` |
+| Props interface | PascalCase + Props | `CommentFormProps` |
+| DTO interface | PascalCase + Dto | `CreateCommentDto`, `LoginDto` |
+| Constants | UPPER_SNAKE_CASE | `MAX_COMMENT_LENGTH`, `JWT_EXPIRY` |
+| CSS class prefix (widget) | `cw-` | `cw-text-sm`, `cw-bg-white` |
+| Env variables | UPPER_SNAKE_CASE | `DATABASE_URL`, `JWT_SECRET` |
+| DB table (Prisma @@map) | snake_case, plural | `comments`, `users`, `sites` |
+| DB column (Prisma @map) | snake_case | `site_id`, `created_at` |
+| Prisma model field | camelCase | `siteId`, `createdAt` |
+| DB index | `idx_` prefix | `idx_comments_site_id` |
+| API endpoint | kebab-case | `/api/comments`, `/api/auth/login` |
 
 ## TypeScript Typing Rules
 
@@ -31,52 +34,40 @@ const formatDate = (dateString: string): string => {
   // ...
 };
 
-// Wrong — implicit any, no return type
-const formatDate = (dateString) => {
+// Correct — controller method
+const getComments = async (
+  req: FastifyRequest<{ Querystring: GetCommentsQuery }>,
+  reply: FastifyReply,
+): Promise<void> => {
   // ...
 };
+
+// Wrong — implicit any, no return type
+const formatDate = (dateString) => { /* ... */ };
 ```
 
-### Use `interface` for object shapes, `type` for unions and intersects
+### Use `interface` for object shapes, `type` for unions and intersections
 
 ```typescript
-// Correct — interface for data models
+// Correct — interface for data models and DTOs
 interface Comment {
   id: string;
-  content: string;
-  status: 'pending' | 'approved' | 'rejected';
+  body: string;
+  status: CommentStatus;
   user?: User;
 }
 
+interface CreateCommentDto {
+  body: string;
+  siteId: string;
+  parentId?: string;
+}
+
 // Correct — type for union
-type CommentStatus = 'pending' | 'approved' | 'rejected';
+type CommentStatus = 'VISIBLE' | 'HIDDEN' | 'DELETED';
 
 // Correct — type for intersection
 type CommentWithReplies = Comment & { replies: Comment[] };
-
-// Wrong — using type for a plain object shape
-type Comment = {
-  id: string;
-  content: string;
-};
-```
-
-### Use explicit types for component props
-
-```typescript
-// Correct — dedicated props interface
-interface CommentItemProps {
-  comment: Comment;
-}
-
-export const CommentItem: React.FC<CommentItemProps> = ({ comment }) => {
-  // ...
-};
-
-// Wrong — inline object type
-export const CommentItem: React.FC<{ comment: any }> = ({ comment }) => {
-  // ...
-};
 ```
 
 ### Use `import type` for type-only imports
@@ -84,25 +75,10 @@ export const CommentItem: React.FC<{ comment: any }> = ({ comment }) => {
 ```typescript
 // Correct
 import type { Comment, User } from '../types';
+import type { FastifyRequest, FastifyReply } from 'fastify';
 
 // Wrong — regular import for types
 import { Comment, User } from '../types';
-```
-
-### Prefer optional properties over `| undefined`
-
-```typescript
-// Correct
-interface User {
-  display_name?: string;
-  avatar_url?: string;
-}
-
-// Wrong
-interface User {
-  display_name: string | undefined;
-  avatar_url: string | undefined;
-}
 ```
 
 ### Never use `any`. Use `unknown` if the type is truly unknown.
@@ -119,6 +95,22 @@ interface User {
 }
 ```
 
+### Prefer optional properties over `| undefined`
+
+```typescript
+// Correct
+interface User {
+  displayName: string;
+  avatarUrl?: string;
+}
+
+// Wrong
+interface User {
+  displayName: string;
+  avatarUrl: string | undefined;
+}
+```
+
 ## Code Writing Rules
 
 ### Export patterns
@@ -129,151 +121,111 @@ export const CommentList: React.FC<CommentListProps> = ({ comments, loading }) =
   // ...
 };
 
-// Correct — named export for API object
-export const api = {
-  getComments: async (siteId: string): Promise<Comment[]> => { /* ... */ },
+// Correct — named export for services
+export const commentsService = {
+  getAll: async (siteId: string): Promise<Comment[]> => { /* ... */ },
+  create: async (dto: CreateCommentDto): Promise<Comment> => { /* ... */ },
 };
 
-// Correct — default export only for the widget entry class
-export default CommentsWidget;
+// Correct — default export for route plugins
+export default async function commentsRoutes(fastify: FastifyInstance) { /* ... */ }
 
 // Wrong — default export for components
 export default function CommentList() { /* ... */ }
 ```
 
-### Hook return types
-
-```typescript
-// Correct — return an object with named fields
-export const useAuth = () => {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  // ...
-  return { user, loading };
-};
-
-// Wrong — return a tuple for complex data
-export const useAuth = () => {
-  // ...
-  return [user, loading]; // unclear what index 0 and 1 are
-};
-```
-
 ### Async error handling
 
 ```typescript
-// Correct — check for Supabase errors, throw
-const { data, error } = await supabase.from('comments').select('*');
-if (error) throw error;
-return data || [];
+// Correct — server service
+const getComments = async (siteId: string): Promise<Comment[]> => {
+  const comments = await prisma.comment.findMany({
+    where: { siteId, status: 'VISIBLE' },
+    include: { user: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  return comments;
+};
+
+// Correct — widget API client
+const getComments = async (siteId: string): Promise<Comment[]> => {
+  const res = await fetch(`${API_URL}/api/comments?siteId=${siteId}`);
+  if (!res.ok) throw new Error(`Failed to fetch: ${res.status}`);
+  return res.json();
+};
 
 // Wrong — silently ignore errors
-const { data } = await supabase.from('comments').select('*');
+const { data } = await fetch(url);
 return data;
 ```
 
-### Event handlers
+### Event handlers (widget)
 
 ```typescript
-// Correct — typed event, async handler, prevent default
+// Correct — typed event, async handler
 const handleSubmit = async (e: React.FormEvent) => {
   e.preventDefault();
-  if (!content.trim() || !user) return;
-  // ...
-};
-
-// Wrong — untyped event
-const handleSubmit = async (e) => {
-  e.preventDefault();
+  if (!body.trim()) return;
   // ...
 };
 ```
 
-### Conditional rendering
+### Conditional rendering (widget)
 
 ```typescript
-// Correct — early return for unauthorized
+// Correct — early return
 if (!user) return null;
 
-// Correct — ternary for simple toggles
+// Correct — ternary
 {loading ? <Spinner /> : <CommentList comments={comments} />}
 
-// Correct — && for conditional blocks
+// Correct — &&
 {user && <CommentForm onSubmit={handleSubmit} />}
 
 // Wrong — nested ternaries
-{loading ? <Spinner /> : error ? <Error /> : comments.length === 0 ? <Empty /> : <List />}
-```
-
-### Fallback values
-
-```typescript
-// Correct — use || or ?? for display fallbacks
-<span>{comment.user?.display_name || comment.user?.email || 'Anonymous'}</span>
-
-// Correct — use ?? when 0 or '' are valid values
-const maxLength = config.maxLength ?? 1000;
+{loading ? <Spinner /> : error ? <Error /> : <List />}
 ```
 
 ## Comment & Documentation Rules
 
-### When to write comments
-
 - Explain **why**, not **what**. The code shows what it does; comments should explain intent.
-- Add comments for non-obvious business logic or workarounds.
-- Do not add comments to self-explanatory code.
+- JSDoc only on public API (widget entry, exported hooks).
+- Do not add JSDoc to every function.
+- Use `// TODO:` for planned improvements. Use `// FIXME:` for known bugs.
 
 ```typescript
-// Correct — explains a non-obvious reason
-// Realtime payloads don't include joined data, so we re-fetch the full comment
-const { data } = await supabase.from('comments').select('*, user:users(*)').eq('id', payload.new.id).single();
+// Correct — explains non-obvious reason
+// Re-fetch the full comment with user data because Prisma doesn't return
+// relations on create without an explicit include
+const comment = await prisma.comment.findUnique({
+  where: { id: created.id },
+  include: { user: true },
+});
 
 // Wrong — states the obvious
 // Get the user
-const user = await api.getCurrentUser();
+const user = await prisma.user.findUnique({ where: { id } });
 ```
 
-### JSDoc
-
-- Do not add JSDoc to every function. Only add it to public API exports (`CommentsWidget` class, exported hooks).
-- Keep JSDoc concise — one sentence for description, `@param` and `@returns` only when not obvious from types.
+## Import Order
 
 ```typescript
-// Correct — concise JSDoc on public API
-/** Initialize the comments widget in a DOM container. */
-init(containerId: string, config: WidgetConfig): void
+// 1. Node.js built-ins (server)
+import path from 'node:path';
 
-// Wrong — JSDoc that duplicates the type signature
-/**
- * @param {string} containerId - The ID of the container element
- * @param {WidgetConfig} config - The widget configuration object
- * @returns {void}
- */
-init(containerId: string, config: WidgetConfig): void
-```
+// 2. External packages
+import Fastify from 'fastify';
+import { PrismaClient } from '@prisma/client';
 
-### TODO comments
+// 3. Internal modules
+import { commentsService } from '../services/comments.service';
+import { authMiddleware } from '../middleware/auth.middleware';
 
-- Use `// TODO:` for planned improvements. Always include a brief description.
-- Use `// FIXME:` for known bugs or broken code that needs attention.
-
-```typescript
-// TODO: add pagination for large comment threads
-// FIXME: channel cleanup may leak if component remounts rapidly
-```
-
-## File Structure Rules
-
-- Imports order: (1) React/external libs, (2) internal services/hooks, (3) types, (4) styles. Separate groups with a blank line.
-
-```typescript
-import React, { useState, useEffect } from 'react';
-import { supabase } from '../services/db';
-
-import type { User } from '@supabase/supabase-js';
-
+// 4. Types
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Comment } from '../types';
 ```
 
-- No circular imports. The dependency graph is: `types` ← `services` ← `hooks` ← `components` ← `App` ← `index`.
-- No barrel exports (`index.ts` re-exports) in `components/` or `hooks/`. Import directly from the file.
+- Blank line between groups.
+- No circular imports.
+- No barrel exports in `components/`.

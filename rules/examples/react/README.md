@@ -1,8 +1,7 @@
 # React Examples
 
-Base entity examples for React components, hooks, and patterns.
+Примеры кода для виджета (src/widget/).
 
-- [Components](./components.md) — functional component patterns, props, state
-- [Hooks](./hooks.md) — custom hook patterns (useAuth, useComments)
-- [Context](./context.md) — context provider pattern for widget config
-- [Entry Point](./entry-point.md) — widget class and DOM mounting
+- [Components](./components.md) — компоненты виджета, props, state
+- [Hooks](./hooks.md) — паттерны работы с данными в widget
+- [Entry Point](./entry-point.md) — widget-loader и main.tsx

@@ -2,61 +2,56 @@
 
 ## Basic component structure
 
-Every component follows this pattern:
-
 ```typescript
-import React, { useState } from 'react';
+import React from 'react';
 
 import type { Comment } from '../types';
 
-// 1. Props interface — named {ComponentName}Props
 interface CommentItemProps {
   comment: Comment;
 }
 
-// 2. Named export — React.FC with typed props
 export const CommentItem: React.FC<CommentItemProps> = ({ comment }) => {
-  // 3. Hooks at the top
-  // 4. Handlers
-  // 5. Early returns for edge cases
-  // 6. Main JSX return
-
   return (
     <div className="cw-border-l-2 cw-border-gray-200 cw-pl-4 cw-py-2">
-      <span>{comment.user?.display_name || 'Anonymous'}</span>
-      <p>{comment.content}</p>
+      <span className="cw-font-medium">
+        {comment.user?.displayName || 'Anonymous'}
+      </span>
+      <p className="cw-mt-1">{comment.body}</p>
     </div>
   );
 };
 ```
 
-## Component with local state and form handling
+## Form component with state
 
 ```typescript
 import React, { useState } from 'react';
 
 interface CommentFormProps {
-  onSubmit: (content: string) => Promise<void>;
+  onSubmit: (body: string) => Promise<void>;
   placeholder?: string;
+  maxLength?: number;
 }
 
 export const CommentForm: React.FC<CommentFormProps> = ({
   onSubmit,
-  placeholder = 'Write a comment...',   // default value in destructuring
+  placeholder = 'Write a comment...',
+  maxLength = 2000,
 }) => {
-  const [content, setContent] = useState('');
+  const [body, setBody] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim()) return;
+    if (!body.trim()) return;
 
     setSubmitting(true);
     try {
-      await onSubmit(content);
-      setContent('');
-    } catch (error) {
-      console.error('Failed to post comment:', error);
+      await onSubmit(body);
+      setBody('');
+    } catch (err: unknown) {
+      console.error('Failed to post comment:', err);
     } finally {
       setSubmitting(false);
     }
@@ -65,45 +60,26 @@ export const CommentForm: React.FC<CommentFormProps> = ({
   return (
     <form onSubmit={handleSubmit}>
       <textarea
-        value={content}
-        onChange={(e) => setContent(e.target.value)}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
         placeholder={placeholder}
-        maxLength={1000}
+        maxLength={maxLength}
+        className="cw-w-full cw-border cw-rounded cw-p-2"
       />
-      <button type="submit" disabled={!content.trim() || submitting}>
-        {submitting ? 'Posting...' : 'Post comment'}
-      </button>
+      <div className="cw-flex cw-justify-between cw-mt-1">
+        <span className="cw-text-sm cw-text-gray-500">
+          {body.length}/{maxLength}
+        </span>
+        <button
+          type="submit"
+          disabled={!body.trim() || submitting}
+          className="cw-px-4 cw-py-2 cw-bg-blue-500 cw-text-white cw-rounded disabled:cw-opacity-50"
+        >
+          {submitting ? 'Posting...' : 'Post'}
+        </button>
+      </div>
     </form>
   );
-};
-```
-
-## Component with conditional auth rendering
-
-```typescript
-import React from 'react';
-
-import { useAuth } from '../hooks/useAuth';
-
-export const AuthButton: React.FC = () => {
-  const { user, loading } = useAuth();
-
-  // Early return for loading state
-  if (loading) {
-    return <div>Loading...</div>;
-  }
-
-  // Conditional rendering based on auth
-  if (user) {
-    return (
-      <div>
-        <span>{user.email}</span>
-        <button onClick={handleLogout}>Logout</button>
-      </div>
-    );
-  }
-
-  return <button onClick={() => setShowForm(true)}>Sign in to comment</button>;
 };
 ```
 
@@ -111,6 +87,8 @@ export const AuthButton: React.FC = () => {
 
 ```typescript
 import React from 'react';
+
+import { CommentItem } from './CommentItem';
 
 import type { Comment } from '../types';
 
@@ -120,19 +98,16 @@ interface CommentListProps {
 }
 
 export const CommentList: React.FC<CommentListProps> = ({ comments, loading }) => {
-  // State 1: loading
   if (loading) {
-    return <div>Loading comments...</div>;
+    return <div className="cw-text-gray-500">Loading comments...</div>;
   }
 
-  // State 2: empty
   if (comments.length === 0) {
-    return <div>No comments yet. Be the first!</div>;
+    return <div className="cw-text-gray-500">No comments yet. Be the first!</div>;
   }
 
-  // State 3: populated
   return (
-    <div>
+    <div className="cw-space-y-4">
       {comments.map((comment) => (
         <CommentItem key={comment.id} comment={comment} />
       ))}
@@ -150,7 +125,8 @@ export const CommentList: React.FC<CommentListProps> = ({ comments, loading }) =
 | `React.FC<Props>` typing | `React.FC<CommentFormProps>` |
 | Defaults in destructuring | `placeholder = 'Write...'` |
 | Typed event handlers | `(e: React.FormEvent) => ...` |
-| Early returns for edge cases | `if (loading) return <Spinner />` |
-| Disable button during submit | `disabled={!content.trim() \|\| submitting}` |
-| Fallback for missing data | `user?.display_name \|\| 'Anonymous'` |
+| Early returns for states | `if (loading) return <Spinner />` |
+| Disable button during submit | `disabled={!body.trim() \|\| submitting}` |
+| Fallback for missing data | `user?.displayName \|\| 'Anonymous'` |
 | `key` on list items | `key={comment.id}` |
+| CSS prefix | `cw-` на всех Tailwind классах |

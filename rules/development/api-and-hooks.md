@@ -1,45 +1,128 @@
 # API & Hooks
 
-## API Layer Rules (`src/services/`)
+## Backend API (src/server/)
 
-The API layer is the **only** place that directly calls Supabase. All database communication is encapsulated here.
+### Endpoints
 
-### Required API Methods
+| Method | Endpoint | Auth | Описание |
+|--------|----------|------|----------|
+| GET | `/api/comments?siteId=xxx` | No | Получить комментарии сайта |
+| POST | `/api/comments` | JWT | Создать комментарий |
+| PUT | `/api/comments/:id` | JWT (owner) | Обновить комментарий |
+| DELETE | `/api/comments/:id` | JWT (owner/admin) | Удалить комментарий |
+| POST | `/api/auth/register` | No | Регистрация |
+| POST | `/api/auth/login` | No | Логин (получить JWT) |
+| POST | `/api/auth/refresh` | Refresh token | Обновить access token |
+| POST | `/api/auth/logout` | JWT | Логаут (инвалидировать refresh) |
+| GET | `/health` | No | Health check |
 
-| Method              | Purpose                                | Returns            |
-|---------------------|----------------------------------------|--------------------|
-| `getComments`       | Fetch approved comments for a site     | `Comment[]`        |
-| `postComment`       | Insert a new comment                   | `Comment`          |
-| `login`             | Send magic link email                  | `void`             |
-| `logout`            | Sign out current user                  | `void`             |
-| `getCurrentUser`    | Get the authenticated user             | `User \| null`     |
-| `subscribeComments` | Subscribe to realtime INSERT events    | `RealtimeChannel`  |
+### Слой Routes
 
-### API Design Rules
+Routes определяют эндпоинты, JSON Schema валидацию и middleware:
 
-- Export a single `api` object with all methods. Do not export individual functions.
-- Every method that calls Supabase must check for `error` and throw if present.
-- `getComments` must always filter by `status = 'approved'` and order by `created_at ASC`.
-- `postComment` must trim `content` before inserting.
-- `subscribeComments` must fetch the full comment (with user join) after receiving a realtime event, because realtime payloads do not include joined data.
-- The Supabase client is initialized once in `db.ts` and imported everywhere else. Never create multiple client instances.
+```typescript
+export default async function commentsRoutes(fastify: FastifyInstance) {
+  fastify.get('/api/comments', { schema: getCommentsSchema }, commentsController.getAll);
+  fastify.post('/api/comments', {
+    preHandler: [authMiddleware],
+    schema: createCommentSchema,
+  }, commentsController.create);
+}
+```
 
-## Hook Rules (`src/hooks/`)
+Правила:
+- Один файл routes = одна группа эндпоинтов.
+- Валидация через JSON Schema, не в controller.
+- Middleware указывается в `preHandler`.
 
-Hooks are the bridge between the API layer and React components.
+### Слой Controllers
 
-### Required Hooks
+Controllers обрабатывают request/response и вызывают services:
 
-| Hook            | Purpose                                      | Returns                                          |
-|-----------------|----------------------------------------------|--------------------------------------------------|
-| `useAuth`       | Track authentication state                   | `{ user, loading }`                              |
-| `useComments`   | Load, add, and subscribe to comments         | `{ comments, loading, error, addComment, reload }`|
+```typescript
+const create = async (req: FastifyRequest<{ Body: CreateCommentDto }>, reply: FastifyReply) => {
+  const comment = await commentsService.create({
+    ...req.body,
+    userId: req.user.userId,
+  });
+  reply.status(201).send(comment);
+};
+```
 
-### Hook Design Rules
+Правила:
+- Controllers знают о HTTP (req, reply, status codes).
+- Controllers НЕ знают о Prisma или БД.
+- Controllers проверяют авторизацию (owner/admin) после получения ресурса.
+- Один controller на группу ресурсов.
 
-- Hooks must not import from `@supabase/supabase-js` directly — use the `services/` layer.
-- `useAuth` must subscribe to `onAuthStateChange` and clean up on unmount.
-- `useComments` must subscribe to realtime on mount and unsubscribe on unmount.
-- Loading and error states must always be tracked. Never leave a hook without a `loading` flag.
-- Use `useCallback` for functions returned from hooks to prevent unnecessary re-renders.
-- Use `useEffect` cleanup to remove Supabase realtime channels.
+### Слой Services
+
+Services содержат бизнес-логику и работают с Prisma:
+
+```typescript
+const create = async (data: CreateCommentInput): Promise<Comment> => {
+  const comment = await prisma.comment.create({
+    data: {
+      body: data.body,
+      siteId: data.siteId,
+      userId: data.userId,
+      parentId: data.parentId,
+    },
+    include: { user: true },
+  });
+  return comment;
+};
+```
+
+Правила:
+- Services НЕ знают о HTTP — не принимают request/reply.
+- Services — единственный слой, работающий с Prisma.
+- Каждый метод возвращает типизированный результат.
+- Ошибки бросаются как обычные Error (controller ловит и отвечает).
+
+## Widget API Client (src/widget/api/client.ts)
+
+Единственный способ виджета общаться с backend:
+
+```typescript
+const handleResponse = async (res: Response) => {
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ message: res.statusText }));
+    throw new Error(error.message || 'Request failed');
+  }
+  return res.json();
+};
+
+export const api = {
+  getComments: (siteId: string): Promise<Comment[]> =>
+    fetch(`${API_URL}/api/comments?siteId=${siteId}`).then(handleResponse),
+
+  postComment: (body: string, siteId: string, token: string): Promise<Comment> =>
+    fetch(`${API_URL}/api/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ body, siteId }),
+    }).then(handleResponse),
+
+  login: (email: string, password: string): Promise<AuthResponse> =>
+    fetch(`${API_URL}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    }).then(handleResponse),
+};
+```
+
+Правила:
+- Единый `api` объект, не отдельные функции.
+- Всегда проверять `res.ok` и бросать ошибку.
+- JWT token передаётся в `Authorization: Bearer` header.
+- Базовый URL берётся из конфига виджета.
+
+## Widget State Management
+
+Виджет не использует hooks как отдельный слой. Вместо этого:
+- `App.tsx` загружает данные через `api/client.ts` и хранит в `useState`.
+- Данные и callbacks передаются через props.
+- `useEffect` для начальной загрузки.
+- `useCallback` для стабильных ссылок на функции.

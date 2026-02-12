@@ -1,61 +1,76 @@
 # Utility Types
 
-Generic helpers and mapped types used across the project.
-
 ## Common patterns
 
-### Making all fields optional for partial updates
+### Partial update
 
 ```typescript
-// Use built-in Partial<T>
-type CommentUpdate = Partial<Pick<Comment, 'content' | 'status'>>;
-
-// Result: { content?: string; status?: CommentStatus; }
+type CommentUpdate = Partial<Pick<Comment, 'body' | 'status'>>;
+// Result: { body?: string; status?: CommentStatus; }
 ```
 
-### Picking only specific fields for API responses
+### Pick для API responses
 
 ```typescript
-type CommentPreview = Pick<Comment, 'id' | 'content' | 'created_at'>;
+type CommentPreview = Pick<Comment, 'id' | 'body' | 'createdAt'>;
 ```
 
-### Omitting internal fields for external API
+### Omit для публичных типов
 
 ```typescript
-type PublicUser = Omit<User, 'created_at'>;
+type UserPublic = Omit<User, 'passwordHash' | 'email'>;
 ```
 
 ## Project-specific utility types
 
-### Supabase response wrapper
+### API response wrapper
 
 ```typescript
-type DbResult<T> = {
-  data: T | null;
-  error: Error | null;
+type ApiResponse<T> = {
+  data: T;
+};
+
+type ApiListResponse<T> = {
+  data: T[];
+  meta: { total: number; page: number; limit: number };
+};
+
+type ApiError = {
+  error: { message: string; code?: string };
 };
 ```
 
-### Async function return type extraction
+### Async function return type
 
 ```typescript
-type ApiReturn<T extends (...args: any[]) => Promise<any>> = Awaited<ReturnType<T>>;
+type AsyncReturn<T extends (...args: unknown[]) => Promise<unknown>> = Awaited<ReturnType<T>>;
 
-// Usage: ApiReturn<typeof api.getComments> → Comment[]
+// Usage: AsyncReturn<typeof commentsService.getAll>
 ```
 
 ### Props with children
 
 ```typescript
-type PropsWithChildren<P = {}> = P & { children: React.ReactNode };
+type PropsWithChildren<P = Record<string, never>> = P & { children: React.ReactNode };
+```
+
+### Fastify request helpers
+
+```typescript
+type RequestWithBody<T> = FastifyRequest<{ Body: T }>;
+type RequestWithParams<T> = FastifyRequest<{ Params: T }>;
+type RequestWithQuery<T> = FastifyRequest<{ Querystring: T }>;
 ```
 
 ## Rules
 
-- Prefer built-in utility types (`Partial`, `Pick`, `Omit`, `Required`, `Readonly`) over hand-written mapped types.
-- Do not create utility types for one-time use. Inline them instead.
-- Keep utility types in `src/types/index.ts` alongside models.
-- Never use `any` in utility type definitions. Use `unknown` when the type is genuinely unknown.
+| Rule | Description |
+|------|-------------|
+| Prefer built-in types | `Partial`, `Pick`, `Omit`, `Required`, `Readonly` |
+| Не создавать для одноразового использования | Inline вместо именованного типа |
+| Constrained generics | `<T extends ...>`, не unconstrained `<T>` |
+| Нет `any` в utility types | `unknown` когда тип неизвестен |
+| Explicit return types | На экспортируемых функциях |
 
 ## Correct vs Wrong
 
@@ -66,19 +81,19 @@ const getProperty = <T, K extends keyof T>(obj: T, key: K): T[K] => {
 };
 
 // Wrong — unconstrained, allows invalid keys
-const getProperty = <T>(obj: T, key: string): any => {
-  return (obj as any)[key];
+const getProperty = <T>(obj: T, key: string): unknown => {
+  return (obj as Record<string, unknown>)[key];
 };
 ```
 
 ```typescript
-// Correct — explicit return type for complex functions
-const buildCommentTree = (comments: Comment[]): Comment[] => {
+// Correct — explicit return type on exported function
+export const buildCommentTree = (comments: Comment[]): Comment[] => {
   // ...
 };
 
-// Wrong — relying on inference for exported functions
+// Wrong — relying on inference for exported function
 export const buildCommentTree = (comments: Comment[]) => {
-  // inference may be too broad or leak internal types
+  // ...
 };
 ```

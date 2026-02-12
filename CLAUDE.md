@@ -1,78 +1,101 @@
-# Talksy — Comments Widget
+# Comments App — Self-hosted Comments Service
 
-Lightweight, open-source embeddable comments widget. No backend — works directly with Supabase from the browser.
+Монолитный self-hosted комментариевый сервис. Один npm-пакет: backend, widget, admin, миграции, сборка, конфиги.
 
 ## Tech Stack
 
-- **React 18+ / TypeScript / Vite** — frontend
-- **Supabase** (PostgreSQL + Realtime + Auth) — backend
-- **TailwindCSS** with `cw-` prefix — styling
-- No Redux, no extra CSS libs, no server-side code
+- **Node.js 20+ / Fastify 4+ / TypeScript 5.3+** — backend
+- **Prisma 5+** — ORM (PostgreSQL 15+)
+- **React 18+ / Vite 5+** — widget
+- **TailwindCSS 3.4+** with `cw-` prefix — widget styles
+- **JWT (jsonwebtoken)** — authentication
+- **Docker** — deployment
+- No Redux, no Express, no GraphQL, no Supabase
 
 ## Project Structure
 
 ```
 src/
-├─ index.ts              # widget entry point (only default export)
-├─ App.tsx               # root component
-├─ components/           # UI components (PascalCase.tsx)
-├─ hooks/                # custom hooks (useAuth, useComments)
-├─ services/             # Supabase API layer (api.ts, db.ts, realtime.ts)
-├─ types/                # shared TypeScript interfaces
-├─ styles/               # Tailwind CSS
-└─ utils/                # pure utility functions
-migrations/              # SQL migrations (NNN_description.sql)
-rules/                   # project rules & code examples
+├─ server/
+│   ├─ index.ts              # backend entry point
+│   ├─ app.ts                # Fastify init
+│   ├─ routes/               # endpoint definitions + JSON Schema
+│   ├─ controllers/          # request/response handling
+│   ├─ services/             # business logic + Prisma
+│   ├─ middleware/            # auth (JWT), rate limiting
+│   ├─ utils/                # jwt.ts, logger.ts
+│   └─ config/               # env.ts, prisma.ts
+├─ widget/
+│   ├─ main.tsx              # widget entry point
+│   ├─ App.tsx               # root component
+│   ├─ components/           # CommentList, CommentForm, CommentItem
+│   ├─ api/client.ts         # fetch to backend API
+│   └─ styles/widget.css     # TailwindCSS
+└─ admin/                    # MVP v2
+prisma/                      # schema.prisma + migrations
+public/                      # widget-loader.js
+scripts/                     # build-widget, seed, create-site
 ```
 
 ## Architecture Constraints
 
-- Dependency flow: `types` <- `services` <- `hooks` <- `components` <- `App` <- `index`. No circular imports.
-- Only `services/` talks to Supabase. Components and hooks never import `@supabase/supabase-js` directly.
-- Hooks are the bridge between services and components. Components never import from `services/`.
-- One component per file. File name = exported component name.
-- Utilities are pure functions with no side effects.
+- **Only `server/services/`** talks to Prisma. Controllers never import Prisma.
+- **Controllers** handle HTTP (req/reply), call services. No DB logic.
+- **Services** are pure business logic — no HTTP objects (req/reply).
+- **Widget** communicates only through `api/client.ts` → `fetch()` → Backend API.
+- **Middleware** — Fastify preHandler functions. No business logic.
+- One component per file. File name = component name.
+- No circular imports between layers.
+- Widget builds to a single IIFE file: `dist/widget/widget.js`.
 
 ## Code Style
 
-- **Components**: PascalCase, named exports, `React.FC<Props>`. No class components, no default exports (except `index.ts`).
-- **Hooks**: camelCase with `use` prefix. Return objects `{ data, loading }`, not tuples. Wrap returned functions in `useCallback`.
-- **Types**: `interface` for object shapes, `type` for unions/intersections. Use `import type` for type-only imports.
-- **No `any`**. Use `unknown` + narrowing. Catch blocks: `catch (err: unknown)`.
-- **Props**: dedicated `{ComponentName}Props` interface in the same file. Typed callbacks, no `Function`.
-- **Imports order**: (1) React/external, (2) internal services/hooks, (3) types, (4) styles. Blank line between groups.
-- **Comments**: explain *why*, not *what*. JSDoc only on public API (`CommentsWidget` class). Use `// TODO:` and `// FIXME:`.
-- **Naming**: see `rules/development/code-style.md` for full table (components, hooks, DB columns, env vars, etc.).
+- **Components**: PascalCase, named exports, `React.FC<Props>`. No class components.
+- **Controllers/Services**: `camelCase.controller.ts` / `camelCase.service.ts`. Named export as object.
+- **Types**: `interface` for objects, `type` for unions. Use `import type`. No `any` — use `unknown`.
+- **DTOs**: `{Action}{Entity}Dto` (e.g., `CreateCommentDto`). Separate from Prisma types.
+- **Props**: dedicated `{ComponentName}Props` interface. Typed callbacks, no `Function`.
+- **Imports order**: (1) Node.js built-ins, (2) external packages, (3) internal modules, (4) types. Blank line between groups.
+- **Comments**: explain *why*, not *what*. JSDoc only on public API. Use `// TODO:` and `// FIXME:`.
+- **Naming**: see `rules/development/code-style.md` for full table.
 
-## Supabase Patterns
+## Backend Patterns
 
-- Single client instance in `db.ts`. Never create multiple clients.
-- Every query must check `error` and throw: `if (error) throw error;`.
-- Realtime payloads lack joined data — always re-fetch the full row after an event.
-- Always clean up subscriptions in `useEffect` cleanup (`supabase.removeChannel(channel)`).
-- Auth: `getSession()` for initial state, `onAuthStateChange` for updates. Clean up listener on unmount.
+- Fastify route plugins with JSON Schema validation (`additionalProperties: false`).
+- Auth via JWT: `Authorization: Bearer <token>`. Middleware adds `req.user`.
+- Password hashing: `bcryptjs`, salt rounds = 12.
+- Rate limiting: `@fastify/rate-limit` (100 req/min auth, 30 req/min comments).
+- CORS: whitelist from `CORS_ORIGINS` env + `sites.domain`.
+- Error responses: `{ error: { message, code } }`.
+- Health check: `GET /health`.
 
 ## Database
 
-- 3 tables: `sites`, `users`, `comments`. RLS enabled on all.
-- Comments: everyone can read; authenticated users insert (own user_id only); author can update/delete.
-- All timestamps are `TIMESTAMPTZ`. All PKs are UUID.
-- Migrations are idempotent (`IF NOT EXISTS`, `CREATE OR REPLACE`).
+- 3 tables: `sites`, `users`, `comments`. Managed by Prisma.
+- All PKs: UUID. All timestamps: TIMESTAMPTZ.
+- Prisma field names: camelCase. DB columns: snake_case (`@map`).
+- FK cascade: `onDelete: Cascade` on all relations.
+- Authorization: server-side (middleware + controllers), not DB-level.
 
 ## Security
 
-- Only anon key in client code. Never service role key.
-- Never use `dangerouslySetInnerHTML`. React escaping handles XSS.
-- Double validation: client-side (`validateComment`) + DB-level (`CHECK` constraints).
-- `.env` is in `.gitignore`. Never commit real keys.
+- All auth/authorization on server. Widget has no secrets.
+- JWT secret from `JWT_SECRET` env (min 32 chars).
+- Never `dangerouslySetInnerHTML`. React escaping handles XSS.
+- Prisma: parameterized queries. No raw SQL with string interpolation.
+- Double validation: JSON Schema (Fastify) + DB constraints (Prisma).
+- `.env` in `.gitignore`. Never commit real keys.
 
 ## Commands
 
 ```bash
-npm run dev       # start dev server
-npm run build     # typecheck + build (ES + UMD)
-npm run preview   # preview production build
-npm run lint      # lint TypeScript
+npm run dev          # dev server (backend + widget HMR)
+npm run build        # build backend + widget
+npm run start        # production server
+npm run migrate      # Prisma migrations
+npm run seed         # test data
+npm run lint         # lint TypeScript
+npm run test         # vitest
 ```
 
 ## Rules Reference
@@ -80,4 +103,4 @@ npm run lint      # lint TypeScript
 Full rules and code examples: `rules/README.md`
 - Project rules: `rules/` (architecture, tech stack, database, security, checklist)
 - Development rules: `rules/development/` (code style, components, API/hooks, config, UX)
-- Code examples: `rules/examples/` (typescript, react, supabase, sql)
+- Code examples: `rules/examples/` (server, prisma, react, typescript)

@@ -1,8 +1,8 @@
 # TypeScript Examples
 
-Base entity examples for the Talksy project.
+Примеры типов для Comments App.
 
-- [Models](./models.md) — data model interfaces (Comment, User, Site)
-- [Config Types](./config-types.md) — configuration and settings interfaces
-- [Enums & Unions](./enums-and-unions.md) — status types, theme options
-- [Utility Types](./utility-types.md) — generic helpers, mapped types, guards
+- [Models](./models.md) — интерфейсы данных (Comment, User, Site, DTOs)
+- [Config Types](./config-types.md) — конфигурация сервера и виджета
+- [Enums & Unions](./enums-and-unions.md) — статусы, роли, темы
+- [Utility Types](./utility-types.md) — хелперы, mapped types, guards

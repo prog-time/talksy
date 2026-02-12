@@ -1,82 +1,88 @@
-# Entry Point Example
+# Entry Point Examples
 
-## Widget class (`src/index.ts`)
-
-The entry point exposes a `CommentsWidget` class that host sites use to mount/unmount the widget.
+## Widget main.tsx
 
 ```typescript
+// src/widget/main.tsx
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import { App } from './App';
 
-import type { WidgetConfig } from './types';
+import './styles/widget.css';
 
-import './styles/index.css';
+const container = document.getElementById('comments-widget');
 
-class CommentsWidget {
-  private root: ReactDOM.Root | null = null;
-
-  /** Initialize the widget in a DOM container. */
-  init(containerId: string, config: WidgetConfig) {
-    const container = document.getElementById(containerId);
-    if (!container) {
-      throw new Error(`Container with id "${containerId}" not found`);
-    }
-
-    this.root = ReactDOM.createRoot(container);
-    this.root.render(React.createElement(App, { config }));
-  }
-
-  /** Unmount the widget and clean up. */
-  destroy() {
-    if (this.root) {
-      this.root.unmount();
-      this.root = null;
-    }
-  }
+if (container) {
+  const root = ReactDOM.createRoot(container);
+  root.render(React.createElement(App));
 }
-
-// Register on window for UMD/CDN usage
-if (typeof window !== 'undefined') {
-  (window as any).CommentsWidget = CommentsWidget;
-}
-
-export default CommentsWidget;
 ```
 
-## Host site usage (npm)
+## Widget-loader (public/widget-loader.js)
 
-```html
-<div id="comments"></div>
+Скрипт, который владелец сайта вставляет на свою страницу:
 
-<script type="module">
-  import CommentsWidget from 'comments-widget';
+```javascript
+(function() {
+  var script = document.currentScript;
+  var siteId = script.getAttribute('data-site');
+  var apiUrl = script.src.replace('/widget-loader.js', '');
 
-  const widget = new CommentsWidget();
-  widget.init('comments', {
-    siteId: 'my-site-id',
-    theme: 'light',
-  });
-</script>
+  // Create container
+  var container = document.createElement('div');
+  container.id = 'comments-widget';
+  script.parentNode.insertBefore(container, script.nextSibling);
+
+  // Set globals for widget
+  window.__COMMENTS_API_URL__ = apiUrl;
+  window.__COMMENTS_SITE_ID__ = siteId;
+
+  // Load widget bundle
+  var widgetScript = document.createElement('script');
+  widgetScript.src = apiUrl + '/widget/widget.js';
+  document.head.appendChild(widgetScript);
+})();
 ```
 
-## Host site usage (CDN / UMD)
+## Использование на сайте
 
 ```html
-<div id="comments"></div>
-<script src="https://cdn.example.com/comments-widget.umd.js"></script>
-<script>
-  const widget = new CommentsWidget();
-  widget.init('comments', { siteId: 'my-site-id' });
-</script>
+<!-- Простая вставка -->
+<script src="https://comments.example.com/widget-loader.js" data-site="blog"></script>
+```
+
+Widget-loader автоматически:
+1. Создаёт `<div id="comments-widget">` после скрипта.
+2. Устанавливает `window.__COMMENTS_API_URL__` и `window.__COMMENTS_SITE_ID__`.
+3. Загружает `widget.js` из того же origin.
+
+## Сервер отдаёт статику
+
+```typescript
+// src/server/app.ts
+import fastifyStatic from '@fastify/static';
+import path from 'node:path';
+
+app.register(fastifyStatic, {
+  root: path.join(__dirname, '../../dist/widget'),
+  prefix: '/widget/',
+});
+
+app.register(fastifyStatic, {
+  root: path.join(__dirname, '../../public'),
+  prefix: '/',
+  decorateReply: false,
+});
 ```
 
 ## Rules
 
-- This is the **only** file that uses `export default`. All other files use named exports.
-- The class is the public API surface. Keep it minimal: `init` and `destroy`.
-- `init` must throw immediately if the container element is not found — fail fast.
-- `destroy` must be idempotent — calling it twice does nothing.
-- JSDoc is added here because this is the public API. Internal files do not need JSDoc.
-- The `(window as any)` cast is acceptable only in this file for UMD compatibility.
+| Rule | Description |
+|------|-------------|
+| Один entry point | `main.tsx` — единственная точка входа виджета |
+| Нет class API | Виджет монтируется автоматически, не через `new Widget()` |
+| Globals | `window.__COMMENTS_API_URL__` и `window.__COMMENTS_SITE_ID__` |
+| widget-loader | Vanilla JS, без зависимостей, IIFE |
+| Статика через Fastify | `@fastify/static` отдаёт widget.js и widget-loader.js |
+| data-site атрибут | siteId передаётся через атрибут скрипта |
