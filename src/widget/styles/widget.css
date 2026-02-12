@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cw-primary: #00a8a8;
+  --cw-bg: #ffffff;
+  --cw-text: #1f2937;
+  --cw-border: #e5e7eb;
+  --cw-muted: #6b7280;
+}
+
+[data-theme='dark'] {
+  --cw-bg: #1f2937;
+  --cw-text: #f9fafb;
+  --cw-border: #374151;
+  --cw-muted: #9ca3af;
+}
