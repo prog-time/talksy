@@ -12,6 +12,10 @@ interface CommentListProps {
   onSubmitReply?: (body: string) => Promise<void>;
   replyingTo?: string | null;
   onVote?: (commentId: string, value: number) => void;
+  currentUserId?: string;
+  currentUserRole?: string;
+  onDelete?: (commentId: string) => void;
+  onEdit?: (commentId: string, newBody: string) => void;
 }
 
 export const CommentList: React.FC<CommentListProps> = ({
@@ -22,6 +26,10 @@ export const CommentList: React.FC<CommentListProps> = ({
   onSubmitReply,
   replyingTo,
   onVote,
+  currentUserId,
+  currentUserRole,
+  onDelete,
+  onEdit,
 }) => {
   if (loading) {
     return <div className="cw-text-gray-500 cw-py-4">Loading comments...</div>;
@@ -46,6 +54,10 @@ export const CommentList: React.FC<CommentListProps> = ({
           onSubmitReply={onSubmitReply}
           replyingTo={replyingTo}
           onVote={onVote}
+          currentUserId={currentUserId}
+          currentUserRole={currentUserRole}
+          onDelete={onDelete}
+          onEdit={onEdit}
         />
       ))}
     </div>

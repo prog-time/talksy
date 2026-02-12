@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 
 import { prisma } from '../config/prisma.js';
+import { env } from '../config/env.js';
 import { signAccessToken, signRefreshToken } from '../utils/jwt.js';
 
 import type { RegisterDto, AuthTokens } from '../types.js';
@@ -41,4 +42,22 @@ const login = async (email: string, password: string): Promise<AuthTokens> => {
   return { accessToken, refreshToken };
 };
 
-export const authService = { register, login };
+const ensureSuperadmin = async () => {
+  const { SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD } = env;
+  if (!SUPERADMIN_EMAIL || !SUPERADMIN_PASSWORD) return;
+
+  const passwordHash = await bcrypt.hash(SUPERADMIN_PASSWORD, SALT_ROUNDS);
+
+  await prisma.user.upsert({
+    where: { email: SUPERADMIN_EMAIL },
+    update: { passwordHash, role: 'ADMIN', displayName: 'Admin' },
+    create: {
+      email: SUPERADMIN_EMAIL,
+      passwordHash,
+      displayName: 'Admin',
+      role: 'ADMIN',
+    },
+  });
+};
+
+export const authService = { register, login, ensureSuperadmin };

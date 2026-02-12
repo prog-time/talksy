@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comments Widget</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .comments-widget {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            padding: 24px;
+        }
+
+        .comments-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .comments-header h2 {
+            font-size: 28px;
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+
+        .login-link {
+            color: #00a8a8;
+            text-decoration: none;
+            font-size: 16px;
+            font-weight: 500;
+        }
+
+        .login-link:hover {
+            text-decoration: underline;
+        }
+
+        .comment-input-section {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 32px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid #e5e5e5;
+        }
+
+        .avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: #ddd;
+            flex-shrink: 0;
+        }
+
+        .input-wrapper {
+            flex: 1;
+        }
+
+        .comment-input {
+            width: 100%;
+            min-height: 80px;
+            padding: 12px 16px;
+            border: 1px solid #d1d1d1;
+            border-radius: 6px;
+            font-size: 15px;
+            font-family: inherit;
+            resize: vertical;
+            margin-bottom: 12px;
+        }
+
+        .comment-input:focus {
+            outline: none;
+            border-color: #00a8a8;
+        }
+
+        .comment-input::placeholder {
+            color: #999;
+        }
+
+        .input-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px;
+        }
+
+        .toolbar-btn {
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .toolbar-btn:hover {
+            background: #f0f0f0;
+        }
+
+        .markdown-label {
+            color: #888;
+            font-size: 14px;
+        }
+
+        .post-btn {
+            background: #00a8a8;
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .post-btn:hover {
+            background: #008f8f;
+        }
+
+        .comment {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .comment-content {
+            flex: 1;
+        }
+
+        .comment-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .author-name {
+            font-weight: 600;
+            font-size: 16px;
+            color: #1a1a1a;
+        }
+
+        .mod-badge {
+            background: #00a8a8;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .timestamp {
+            color: #888;
+            font-size: 14px;
+        }
+
+        .comment-text {
+            color: #333;
+            font-size: 15px;
+            line-height: 1.5;
+            margin-bottom: 12px;
+        }
+
+        .comment-actions {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .vote-section {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .vote-btn {
+            background: none;
+            border: none;
+            color: #888;
+            cursor: pointer;
+            font-size: 14px;
+            padding: 4px;
+        }
+
+        .vote-btn:hover {
+            color: #00a8a8;
+        }
+
+        .vote-count {
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+            min-width: 20px;
+            text-align: center;
+        }
+
+        .reply-btn {
+            background: none;
+            border: none;
+            color: #888;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .reply-btn:hover {
+            color: #00a8a8;
+        }
+
+        .nested-comment {
+            margin-left: 60px;
+            margin-top: 16px;
+        }
+
+        .load-more {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .load-more-btn {
+            background: none;
+            border: none;
+            color: #00a8a8;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .load-more-btn:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="comments-widget">
+        <div class="comments-header">
+            <h2>Comments (4)</h2>
+            <a href="#" class="login-link">Login</a>
+        </div>
+
+        <div class="comment-input-section">
+            <div class="avatar"></div>
+            <div class="input-wrapper">
+                <textarea class="comment-input" placeholder="Add a comment..."></textarea>
+                <div class="input-controls">
+                    <div class="toolbar">
+                        <button class="toolbar-btn" title="Bold"><strong>B</strong></button>
+                        <button class="toolbar-btn" title="Italic"><em>I</em></button>
+                        <button class="toolbar-btn" title="Link">🔗</button>
+                        <button class="toolbar-btn" title="Code">&lt;&gt;</button>
+                    </div>
+                    <span class="markdown-label">Markdown supported</span>
+                </div>
+                <div style="text-align: right; margin-top: 12px;">
+                    <button class="post-btn">Post Comment</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comment 1 -->
+        <div class="comment">
+            <div class="avatar"></div>
+            <div class="comment-content">
+                <div class="comment-header">
+                    <span class="author-name">Mark Davis</span>
+                    <span class="mod-badge">MOD</span>
+                    <span class="timestamp">2 hours ago</span>
+                </div>
+                <p class="comment-text">
+                    Thanks for sharing this article! I've been looking for a solution like this for a while. One question: does this support real-time updates via WebSocket?
+                </p>
+                <div class="comment-actions">
+                    <div class="vote-section">
+                        <button class="vote-btn">▲</button>
+                        <span class="vote-count">14</span>
+                        <button class="vote-btn">▼</button>
+                    </div>
+                    <button class="reply-btn">Reply</button>
+                </div>
+
+                <!-- Nested Reply -->
+                <div class="comment nested-comment">
+                    <div class="avatar"></div>
+                    <div class="comment-content">
+                        <div class="comment-header">
+                            <span class="author-name">Sarah Chen</span>
+                            <span class="timestamp">45 minutes ago</span>
+                        </div>
+                        <p class="comment-text">
+                            Yes, it does! We implemented it last week and the performance is solid. You just need to configure the endpoint in your settings.
+                        </p>
+                        <div class="comment-actions">
+                            <div class="vote-section">
+                                <button class="vote-btn">▲</button>
+                                <span class="vote-count">5</span>
+                                <button class="vote-btn">▼</button>
+                            </div>
+                            <button class="reply-btn">Reply</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comment 2 -->
+        <div class="comment">
+            <div class="avatar"></div>
+            <div class="comment-content">
+                <div class="comment-header">
+                    <span class="author-name">Alex P.</span>
+                    <span class="timestamp">3 hours ago</span>
+                </div>
+                <p class="comment-text">
+                    This is exactly what I needed. The previous version was a bit clunky but this redesign looks clean.
+                </p>
+                <div class="comment-actions">
+                    <div class="vote-section">
+                        <button class="vote-btn">▲</button>
+                        <span class="vote-count">8</span>
+                        <button class="vote-btn">▼</button>
+                    </div>
+                    <button class="reply-btn">Reply</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comment 3 -->
+        <div class="comment">
+            <div class="avatar"></div>
+            <div class="comment-content">
+                <div class="comment-header">
+                    <span class="author-name">Maria Rodriguez</span>
+                    <span class="timestamp">5 hours ago</span>
+                </div>
+                <p class="comment-text">
+                    Could you elaborate on the security features mentioned in section 3? I'm concerned about data retention policies.
+                </p>
+                <div class="comment-actions">
+                    <div class="vote-section">
+                        <button class="vote-btn">▲</button>
+                        <span class="vote-count">12</span>
+                        <button class="vote-btn">▼</button>
+                    </div>
+                    <button class="reply-btn">Reply</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="load-more">
+            <button class="load-more-btn">Load more comments</button>
+        </div>
+    </div>
+
+    <script>
+        // Simple interactive functionality
+        document.querySelectorAll('.vote-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                this.style.color = '#00a8a8';
+            });
+        });
+
+        document.querySelectorAll('.toolbar-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                console.log('Toolbar action:', this.title);
+            });
+        });
+
+        document.querySelector('.post-btn').addEventListener('click', function() {
+            const textarea = document.querySelector('.comment-input');
+            if (textarea.value.trim()) {
+                alert('Comment posted: ' + textarea.value);
+                textarea.value = '';
+            }
+        });
+    </script>
+</body>
+</html>

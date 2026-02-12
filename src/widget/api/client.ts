@@ -2,6 +2,19 @@ import type { Comment, AuthTokens } from '../types.js';
 
 const API_URL = window.__COMMENTS_API_URL__ || '';
 
+export const parseToken = (token: string): { userId: string; role: string } | null => {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    const data = JSON.parse(json) as Record<string, unknown>;
+    if (typeof data.userId !== 'string' || typeof data.role !== 'string') return null;
+    return { userId: data.userId, role: data.role };
+  } catch {
+    return null;
+  }
+};
+
 export class ApiError extends Error {
   constructor(message: string, public readonly status: number) {
     super(message);
@@ -71,4 +84,25 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password, displayName }),
     }).then((res) => handleResponse<{ userId: string }>(res)),
+
+  deleteComment: (commentId: string, token: string): Promise<void> =>
+    fetch(`${API_URL}/api/comments/${commentId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    }).then(async (res) => {
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({ error: { message: res.statusText } }));
+        throw new ApiError(body.error?.message || 'Request failed', res.status);
+      }
+    }),
+
+  updateComment: (commentId: string, body: string, token: string): Promise<Comment> =>
+    fetch(`${API_URL}/api/comments/${commentId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ body }),
+    }).then((res) => handleResponse<Comment>(res)),
 };

@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 import { CommentForm } from './CommentForm.js';
+import { CommentActions } from './CommentActions.js';
 
 import type { Comment } from '../types.js';
 
@@ -11,6 +12,10 @@ interface CommentItemProps {
   onSubmitReply?: (body: string) => Promise<void>;
   replyingTo?: string | null;
   onVote?: (commentId: string, value: number) => void;
+  currentUserId?: string;
+  currentUserRole?: string;
+  onDelete?: (commentId: string) => void;
+  onEdit?: (commentId: string, newBody: string) => void;
   depth?: number;
 }
 
@@ -43,8 +48,15 @@ export const CommentItem: React.FC<CommentItemProps> = ({
   onSubmitReply,
   replyingTo,
   onVote,
+  currentUserId,
+  currentUserRole,
+  onDelete,
+  onEdit,
   depth = 0,
 }) => {
+  const [editing, setEditing] = useState(false);
+  const [editBody, setEditBody] = useState(comment.body);
+
   const displayName = comment.user?.displayName || 'Anonymous';
   const isAdmin = comment.user?.role === 'ADMIN';
   const timeAgo = formatRelativeTime(comment.createdAt);
@@ -52,16 +64,34 @@ export const CommentItem: React.FC<CommentItemProps> = ({
   const score = comment.score ?? 0;
   const userVote = comment.userVote ?? null;
 
+  const isOwner = Boolean(currentUserId && currentUserId === comment.userId);
+  const canEdit = isOwner;
+  const canDelete = isOwner || currentUserRole === 'ADMIN';
+
   const handleUpvote = () => {
     if (!onVote) return;
-    // Toggle: if already upvoted, remove vote; otherwise upvote
     onVote(comment.id, userVote === 1 ? 0 : 1);
   };
 
   const handleDownvote = () => {
     if (!onVote) return;
-    // Toggle: if already downvoted, remove vote; otherwise downvote
     onVote(comment.id, userVote === -1 ? 0 : -1);
+  };
+
+  const handleSaveEdit = () => {
+    const trimmed = editBody.trim();
+    if (!trimmed || trimmed === comment.body) {
+      setEditing(false);
+      setEditBody(comment.body);
+      return;
+    }
+    onEdit?.(comment.id, trimmed);
+    setEditing(false);
+  };
+
+  const handleCancelEdit = () => {
+    setEditing(false);
+    setEditBody(comment.body);
   };
 
   return (
@@ -83,9 +113,36 @@ export const CommentItem: React.FC<CommentItemProps> = ({
           </div>
 
           {/* Body */}
-          <p className="cw-text-gray-700 cw-text-[15px] cw-leading-relaxed cw-mb-3">
-            {comment.body}
-          </p>
+          {editing ? (
+            <div className="cw-mb-3">
+              <textarea
+                value={editBody}
+                onChange={(e) => setEditBody(e.target.value)}
+                className="cw-w-full cw-p-2 cw-border cw-border-gray-300 cw-rounded-md cw-text-sm cw-resize-y cw-min-h-[60px] cw-font-sans"
+                rows={3}
+              />
+              <div className="cw-flex cw-gap-2 cw-mt-2">
+                <button
+                  type="button"
+                  onClick={handleSaveEdit}
+                  className="cw-px-3 cw-py-1 cw-text-sm cw-bg-[#00a8a8] cw-text-white cw-rounded cw-border-none cw-cursor-pointer hover:cw-bg-[#009090]"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="cw-px-3 cw-py-1 cw-text-sm cw-bg-transparent cw-text-gray-500 cw-rounded cw-border cw-border-gray-300 cw-cursor-pointer hover:cw-bg-gray-100"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="cw-text-gray-700 cw-text-[15px] cw-leading-relaxed cw-mb-3">
+              {comment.body}
+            </p>
+          )}
 
           {/* Actions */}
           <div className="cw-flex cw-items-center cw-gap-4">
@@ -126,6 +183,19 @@ export const CommentItem: React.FC<CommentItemProps> = ({
                 Reply
               </button>
             )}
+
+            {/* Comment actions dropdown */}
+            {(canEdit || canDelete) && (
+              <CommentActions
+                canEdit={canEdit}
+                canDelete={canDelete}
+                onEdit={() => {
+                  setEditBody(comment.body);
+                  setEditing(true);
+                }}
+                onDelete={() => onDelete?.(comment.id)}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -155,6 +225,10 @@ export const CommentItem: React.FC<CommentItemProps> = ({
               onSubmitReply={onSubmitReply}
               replyingTo={replyingTo}
               onVote={onVote}
+              currentUserId={currentUserId}
+              currentUserRole={currentUserRole}
+              onDelete={onDelete}
+              onEdit={onEdit}
               depth={depth + 1}
             />
           ))}

@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 
-import { api, ApiError } from './api/client.js';
+import { api, ApiError, parseToken } from './api/client.js';
 import { CommentList } from './components/CommentList.js';
 import { CommentForm } from './components/CommentForm.js';
 import { AuthModal } from './components/AuthModal.js';
@@ -34,6 +34,24 @@ const updateVoteInTree = (
     return c;
   });
 
+const removeFromTree = (comments: Comment[], id: string): Comment[] =>
+  comments
+    .filter((c) => c.id !== id)
+    .map((c) =>
+      c.replies && c.replies.length > 0
+        ? { ...c, replies: removeFromTree(c.replies, id) }
+        : c,
+    );
+
+const updateBodyInTree = (comments: Comment[], id: string, newBody: string): Comment[] =>
+  comments.map((c) => {
+    if (c.id === id) return { ...c, body: newBody };
+    if (c.replies && c.replies.length > 0) {
+      return { ...c, replies: updateBodyInTree(c.replies, id, newBody) };
+    }
+    return c;
+  });
+
 const countComments = (comments: Comment[]): number =>
   comments.reduce((sum, c) => sum + 1 + countComments(c.replies || []), 0);
 
@@ -49,6 +67,11 @@ export const App: React.FC = () => {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const siteSlug = window.__COMMENTS_SITE_ID__ || '';
+
+  const currentUser = useMemo(
+    () => (token ? parseToken(token) : null),
+    [token],
+  );
 
   // Close modal when user becomes authenticated
   useEffect(() => {
@@ -114,6 +137,40 @@ export const App: React.FC = () => {
       try {
         const result = await api.voteComment(commentId, value, token);
         setComments((prev) => updateVoteInTree(prev, commentId, result.score, value === 0 ? null : value));
+      } catch (err: unknown) {
+        if (err instanceof ApiError && err.status === 401) {
+          logout();
+          setError('Session expired, please sign in again');
+        }
+      }
+    },
+    [token, logout],
+  );
+
+  const handleDelete = useCallback(
+    async (commentId: string) => {
+      if (!token) return;
+
+      try {
+        await api.deleteComment(commentId, token);
+        setComments((prev) => removeFromTree(prev, commentId));
+      } catch (err: unknown) {
+        if (err instanceof ApiError && err.status === 401) {
+          logout();
+          setError('Session expired, please sign in again');
+        }
+      }
+    },
+    [token, logout],
+  );
+
+  const handleEdit = useCallback(
+    async (commentId: string, newBody: string) => {
+      if (!token) return;
+
+      try {
+        await api.updateComment(commentId, newBody, token);
+        setComments((prev) => updateBodyInTree(prev, commentId, newBody));
       } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 401) {
           logout();
@@ -193,6 +250,10 @@ export const App: React.FC = () => {
         onSubmitReply={token ? handleAddComment : undefined}
         replyingTo={replyingTo}
         onVote={token ? handleVote : undefined}
+        currentUserId={currentUser?.userId}
+        currentUserRole={currentUser?.role}
+        onDelete={token ? handleDelete : undefined}
+        onEdit={token ? handleEdit : undefined}
       />
 
       <AuthModal
