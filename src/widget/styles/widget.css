@@ -16,3 +16,16 @@
   --cw-border: #374151;
   --cw-muted: #9ca3af;
 }
+
+@keyframes cw-modal-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.cw-animate-modal-in {
+  animation: cw-modal-fade-in 0.15s ease-out;
+}

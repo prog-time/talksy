@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { api, ApiError } from './api/client.js';
 import { CommentList } from './components/CommentList.js';
 import { CommentForm } from './components/CommentForm.js';
+import { AuthModal } from './components/AuthModal.js';
 
 import type { Comment } from './types.js';
 
@@ -45,8 +46,16 @@ export const App: React.FC = () => {
   );
   const [siteId, setSiteId] = useState<string | null>(null);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const siteSlug = window.__COMMENTS_SITE_ID__ || '';
+
+  // Close modal when user becomes authenticated
+  useEffect(() => {
+    if (token) {
+      setAuthModalOpen(false);
+    }
+  }, [token]);
 
   // Resolve slug -> UUID, then load comments
   useEffect(() => {
@@ -115,7 +124,6 @@ export const App: React.FC = () => {
     [token, logout],
   );
 
-  // Simple login handler
   const handleLogin = useCallback(
     async (email: string, password: string) => {
       const tokens = await api.login(email, password);
@@ -143,18 +151,33 @@ export const App: React.FC = () => {
             Sign out
           </button>
         ) : (
-          <span className="cw-text-[#00a8a8] cw-font-medium">Sign in</span>
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            className="cw-text-[#00a8a8] cw-font-medium hover:cw-underline cw-bg-transparent cw-border-none cw-cursor-pointer"
+          >
+            Sign in
+          </button>
         )}
       </div>
 
-      {/* Comment form or login form */}
+      {/* Comment form or sign-in prompt */}
       {token ? (
         <div className="cw-mb-8 cw-pb-6 cw-border-b cw-border-gray-200">
           <CommentForm onSubmit={handleAddComment} />
         </div>
       ) : (
         <div className="cw-mb-8 cw-pb-6 cw-border-b cw-border-gray-200">
-          <LoginForm onLogin={handleLogin} />
+          <p className="cw-text-sm cw-text-gray-500">
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="cw-text-[#00a8a8] cw-font-medium hover:cw-underline cw-bg-transparent cw-border-none cw-cursor-pointer cw-p-0"
+            >
+              Sign in
+            </button>
+            {' '}to leave a comment
+          </p>
         </div>
       )}
 
@@ -171,62 +194,12 @@ export const App: React.FC = () => {
         replyingTo={replyingTo}
         onVote={token ? handleVote : undefined}
       />
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onLogin={handleLogin}
+      />
     </div>
-  );
-};
-
-// Simple inline login form for MVP
-interface LoginFormProps {
-  onLogin: (email: string, password: string) => Promise<void>;
-}
-
-const LoginForm: React.FC<LoginFormProps> = ({ onLogin }) => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) return;
-
-    setSubmitting(true);
-    setError(null);
-
-    try {
-      await onLogin(email, password);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Login failed');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="cw-space-y-3">
-      <p className="cw-text-sm cw-text-gray-500">Sign in to leave a comment</p>
-      <input
-        type="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="Email"
-        className="cw-w-full cw-border cw-border-gray-300 cw-rounded-md cw-px-4 cw-py-2 cw-text-sm focus:cw-outline-none focus:cw-border-[#00a8a8]"
-      />
-      <input
-        type="password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        placeholder="Password"
-        className="cw-w-full cw-border cw-border-gray-300 cw-rounded-md cw-px-4 cw-py-2 cw-text-sm focus:cw-outline-none focus:cw-border-[#00a8a8]"
-      />
-      <button
-        type="submit"
-        disabled={!email || !password || submitting}
-        className="cw-px-6 cw-py-2.5 cw-bg-[#00a8a8] cw-text-white cw-text-sm cw-rounded-md cw-font-semibold disabled:cw-opacity-50 disabled:cw-cursor-not-allowed hover:cw-bg-[#008f8f] cw-transition-colors"
-      >
-        {submitting ? 'Signing in...' : 'Sign in'}
-      </button>
-      {error && <p className="cw-text-red-500 cw-text-xs">{error}</p>}
-    </form>
   );
 };
