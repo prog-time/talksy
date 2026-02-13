@@ -53,3 +53,13 @@ export interface GitHubUserProfile {
   displayName: string;
   avatarUrl: string | null;
 }
+
+export interface TelegramAuthData {
+  id: string;
+  firstName: string;
+  lastName?: string;
+  username?: string;
+  photoUrl?: string;
+  authDate: number;
+  hash: string;
+}

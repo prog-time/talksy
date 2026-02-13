@@ -55,4 +55,26 @@ export default async function authRoutes(fastify: FastifyInstance): Promise<void
       },
     },
   }, authController.githubCallback);
+
+  fastify.get('/api/auth/telegram', {
+    config: authRateLimitConfig,
+  }, authController.telegramRedirect);
+
+  fastify.get('/api/auth/telegram/callback', {
+    schema: {
+      querystring: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          first_name: { type: 'string' },
+          last_name: { type: 'string' },
+          username: { type: 'string' },
+          photo_url: { type: 'string' },
+          auth_date: { type: 'string' },
+          hash: { type: 'string' },
+        },
+        additionalProperties: false,
+      },
+    },
+  }, authController.telegramCallback);
 }

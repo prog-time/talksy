@@ -37,6 +37,7 @@ interface SiteInfo {
 }
 
 export const getGitHubAuthUrl = (): string => `${API_URL}/api/auth/github`;
+export const getTelegramAuthUrl = (): string => `${API_URL}/api/auth/telegram`;
 
 export const api = {
   resolveSite: (slug: string): Promise<SiteInfo> =>

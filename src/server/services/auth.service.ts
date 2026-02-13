@@ -1,10 +1,12 @@
+import crypto from 'node:crypto';
+
 import bcrypt from 'bcryptjs';
 
 import { prisma } from '../config/prisma.js';
 import { env } from '../config/env.js';
 import { signAccessToken, signRefreshToken } from '../utils/jwt.js';
 
-import type { RegisterDto, AuthTokens, GitHubUserProfile } from '../types.js';
+import type { RegisterDto, AuthTokens, GitHubUserProfile, TelegramAuthData } from '../types.js';
 
 const SALT_ROUNDS = 12;
 
@@ -153,4 +155,73 @@ const loginWithGitHub = async (profile: GitHubUserProfile): Promise<AuthTokens> 
   return { accessToken, refreshToken };
 };
 
-export const authService = { register, login, ensureSuperadmin, exchangeGitHubCode, loginWithGitHub };
+const MAX_AUTH_AGE_SECONDS = 300; // 5 minutes
+
+const verifyTelegramAuth = (data: TelegramAuthData): void => {
+  const { TELEGRAM_BOT_TOKEN } = env;
+  if (!TELEGRAM_BOT_TOKEN) {
+    throw new Error('Telegram auth is not configured');
+  }
+
+  // Check auth_date freshness
+  const now = Math.floor(Date.now() / 1000);
+  if (now - data.authDate > MAX_AUTH_AGE_SECONDS) {
+    throw new Error('Telegram auth data is expired');
+  }
+
+  // Build data_check_string: sort fields alphabetically (excluding hash), join as key=value\n
+  const checkFields: Record<string, string> = {
+    id: data.id,
+    first_name: data.firstName,
+    auth_date: String(data.authDate),
+  };
+  if (data.lastName) checkFields.last_name = data.lastName;
+  if (data.username) checkFields.username = data.username;
+  if (data.photoUrl) checkFields.photo_url = data.photoUrl;
+
+  const dataCheckString = Object.keys(checkFields)
+    .sort()
+    .map((key) => `${key}=${checkFields[key]}`)
+    .join('\n');
+
+  // secret_key = SHA256(bot_token)
+  const secretKey = crypto.createHash('sha256').update(TELEGRAM_BOT_TOKEN).digest();
+
+  // HMAC-SHA256(data_check_string, secret_key)
+  const hmac = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
+
+  if (hmac !== data.hash) {
+    throw new Error('Telegram auth data verification failed');
+  }
+};
+
+const loginWithTelegram = async (data: TelegramAuthData): Promise<AuthTokens> => {
+  verifyTelegramAuth(data);
+
+  let user = await prisma.user.findUnique({ where: { telegramId: data.id } });
+
+  if (!user) {
+    const displayName = [data.firstName, data.lastName].filter(Boolean).join(' ') || data.username || 'Telegram User';
+    const placeholderEmail = `${data.id}@telegram.talksy`;
+
+    user = await prisma.user.create({
+      data: {
+        email: placeholderEmail,
+        telegramId: data.id,
+        displayName,
+        avatarUrl: data.photoUrl || null,
+      },
+    });
+  }
+
+  const accessToken = signAccessToken({
+    userId: user.id,
+    email: user.email,
+    role: user.role,
+  });
+  const refreshToken = signRefreshToken({ userId: user.id });
+
+  return { accessToken, refreshToken };
+};
+
+export const authService = { register, login, ensureSuperadmin, exchangeGitHubCode, loginWithGitHub, verifyTelegramAuth, loginWithTelegram };

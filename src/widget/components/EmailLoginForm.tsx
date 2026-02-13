@@ -49,7 +49,7 @@ export const EmailLoginForm: React.FC<EmailLoginFormProps> = ({ onLogin, onSucce
         disabled={!email || !password || submitting}
         className="cw-w-full cw-px-6 cw-py-2.5 cw-bg-[#00a8a8] cw-text-white cw-text-sm cw-rounded-md cw-font-semibold disabled:cw-opacity-50 disabled:cw-cursor-not-allowed hover:cw-bg-[#008f8f] cw-transition-colors"
       >
-        {submitting ? 'Signing in...' : 'Sign in'}
+        {submitting ? 'Logging in...' : 'Login'}
       </button>
       {error && <p className="cw-text-red-500 cw-text-xs">{error}</p>}
     </form>

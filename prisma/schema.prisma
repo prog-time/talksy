@@ -28,6 +28,7 @@ model User {
   displayName  String   @map("display_name")
   avatarUrl    String?  @map("avatar_url")
   githubId     String?  @unique @map("github_id")
+  telegramId   String?  @unique @map("telegram_id")
   role         Role     @default(USER)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz

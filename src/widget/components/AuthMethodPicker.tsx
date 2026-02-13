@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 
-import { getGitHubAuthUrl } from '../api/client.js';
+import { getGitHubAuthUrl, getTelegramAuthUrl } from '../api/client.js';
 
 import type { AuthTokens } from '../types.js';
 
@@ -82,6 +82,34 @@ export const AuthMethodPicker: React.FC<AuthMethodPickerProps> = ({ onSelectMeth
     }, 500);
   };
 
+  const handleTelegramLogin = () => {
+    const width = 500;
+    const height = 700;
+    const left = window.screenX + (window.outerWidth - width) / 2;
+    const top = window.screenY + (window.outerHeight - height) / 2;
+
+    const popup = window.open(
+      getTelegramAuthUrl(),
+      'talksy-telegram-auth',
+      `width=${width},height=${height},left=${left},top=${top},popup=yes`,
+    );
+
+    if (!popup) return;
+
+    popupRef.current = popup;
+    setOauthLoading(true);
+
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = setInterval(() => {
+      if (popup.closed) {
+        if (pollRef.current) clearInterval(pollRef.current);
+        pollRef.current = null;
+        setOauthLoading(false);
+        popupRef.current = null;
+      }
+    }, 500);
+  };
+
   const handleOAuthClick = (provider: string) => {
     setComingSoon(provider);
   };
@@ -92,7 +120,7 @@ export const AuthMethodPicker: React.FC<AuthMethodPickerProps> = ({ onSelectMeth
         id="auth-modal-title"
         className="cw-text-lg cw-font-semibold cw-text-gray-900 cw-text-center cw-mb-4"
       >
-        Sign in to comment
+        Login to comment
       </h3>
 
       <button
@@ -109,13 +137,14 @@ export const AuthMethodPicker: React.FC<AuthMethodPickerProps> = ({ onSelectMeth
 
       <button
         type="button"
-        onClick={() => handleOAuthClick('Telegram')}
-        className="cw-w-full cw-flex cw-items-center cw-gap-3 cw-px-4 cw-py-2.5 cw-border cw-border-gray-300 cw-rounded-md cw-text-sm cw-font-medium cw-text-gray-700 hover:cw-bg-gray-50 cw-transition-colors cw-bg-white cw-cursor-pointer"
+        onClick={handleTelegramLogin}
+        disabled={oauthLoading}
+        className="cw-w-full cw-flex cw-items-center cw-gap-3 cw-px-4 cw-py-2.5 cw-border cw-border-gray-300 cw-rounded-md cw-text-sm cw-font-medium cw-text-gray-700 hover:cw-bg-gray-50 cw-transition-colors cw-bg-white cw-cursor-pointer disabled:cw-opacity-50 disabled:cw-cursor-not-allowed"
       >
         <svg className="cw-w-5 cw-h-5" viewBox="0 0 24 24" fill="#229ED9">
           <path d="M11.944 0A12 12 0 000 12a12 12 0 0012 12 12 12 0 0012-12A12 12 0 0012 0h-.056zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 01.171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
         </svg>
-        Continue with Telegram
+        {oauthLoading ? 'Connecting...' : 'Continue with Telegram'}
       </button>
 
       <button
