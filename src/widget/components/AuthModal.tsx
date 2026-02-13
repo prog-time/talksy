@@ -7,12 +7,13 @@ interface AuthModalProps {
   open: boolean;
   onClose: () => void;
   onLogin: (email: string, password: string) => Promise<void>;
+  onOAuthToken: (accessToken: string) => void;
 }
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onLogin }) => {
+export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onLogin, onOAuthToken }) => {
   const [activeMethod, setActiveMethod] = useState<'picker' | 'email'>('picker');
   const overlayRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -145,7 +146,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onLogin }) 
         </button>
 
         {activeMethod === 'picker' ? (
-          <AuthMethodPicker onSelectMethod={handleSelectMethod} />
+          <AuthMethodPicker onSelectMethod={handleSelectMethod} onOAuthToken={onOAuthToken} />
         ) : (
           <>
             <button

@@ -190,6 +190,11 @@ export const App: React.FC = () => {
     [],
   );
 
+  const handleOAuthToken = useCallback((accessToken: string) => {
+    localStorage.setItem('cw_token', accessToken);
+    setToken(accessToken);
+  }, []);
+
   const totalCount = countComments(comments);
 
   return (
@@ -260,6 +265,7 @@ export const App: React.FC = () => {
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         onLogin={handleLogin}
+        onOAuthToken={handleOAuthToken}
       />
     </div>
   );

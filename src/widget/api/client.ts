@@ -36,6 +36,8 @@ interface SiteInfo {
   name: string;
 }
 
+export const getGitHubAuthUrl = (): string => `${API_URL}/api/auth/github`;
+
 export const api = {
   resolveSite: (slug: string): Promise<SiteInfo> =>
     fetch(`${API_URL}/api/sites/${slug}`).then((res) =>

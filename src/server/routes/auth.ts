@@ -38,4 +38,21 @@ export default async function authRoutes(fastify: FastifyInstance): Promise<void
     schema: loginSchema,
     config: authRateLimitConfig,
   }, authController.login);
+
+  fastify.get('/api/auth/github', {
+    config: authRateLimitConfig,
+  }, authController.githubRedirect);
+
+  fastify.get('/api/auth/github/callback', {
+    schema: {
+      querystring: {
+        type: 'object',
+        properties: {
+          code: { type: 'string' },
+          state: { type: 'string' },
+        },
+        additionalProperties: false,
+      },
+    },
+  }, authController.githubCallback);
 }

@@ -46,3 +46,10 @@ export interface GetCommentsQuery {
 export interface VoteCommentDto {
   value: number;
 }
+
+export interface GitHubUserProfile {
+  githubId: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+}

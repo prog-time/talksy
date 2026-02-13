@@ -8,10 +8,12 @@ interface Env {
   CORS_ORIGINS: string[];
   SUPERADMIN_EMAIL?: string;
   SUPERADMIN_PASSWORD?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
 }
 
 const parseEnv = (): Env => {
-  const { DATABASE_URL, JWT_SECRET, PORT, NODE_ENV, CORS_ORIGINS, SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD } = process.env;
+  const { DATABASE_URL, JWT_SECRET, PORT, NODE_ENV, CORS_ORIGINS, SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET } = process.env;
 
   if (!DATABASE_URL) throw new Error('DATABASE_URL is required');
   if (!JWT_SECRET || JWT_SECRET.length < 32) {
@@ -26,6 +28,8 @@ const parseEnv = (): Env => {
     CORS_ORIGINS: CORS_ORIGINS?.split(',').map((s) => s.trim()) || [],
     SUPERADMIN_EMAIL: SUPERADMIN_EMAIL || undefined,
     SUPERADMIN_PASSWORD: SUPERADMIN_PASSWORD || undefined,
+    GITHUB_CLIENT_ID: GITHUB_CLIENT_ID || undefined,
+    GITHUB_CLIENT_SECRET: GITHUB_CLIENT_SECRET || undefined,
   };
 };
 
