@@ -98,18 +98,18 @@ export const CommentItem: React.FC<CommentItemProps> = ({
     <div className={depth > 0 ? 'cw-ml-[60px] cw-mt-4' : ''}>
       <div className="cw-flex cw-gap-3 cw-mb-6">
         {/* Avatar */}
-        <div className="cw-w-10 cw-h-10 cw-rounded-full cw-bg-gray-300 cw-flex-shrink-0" />
+        <div className="cw-w-10 cw-h-10 cw-rounded-[5px] cw-bg-gray-300 cw-flex-shrink-0" />
 
         <div className="cw-flex-1">
           {/* Header */}
           <div className="cw-flex cw-items-center cw-gap-2 cw-mb-2">
             <span className="cw-font-semibold cw-text-base cw-text-gray-900">{displayName}</span>
             {isAdmin && (
-              <span className="cw-bg-[#00a8a8] cw-text-white cw-px-2 cw-py-0.5 cw-rounded cw-text-xs cw-font-semibold">
+              <span className="cw-bg-[#00a8a8] cw-text-white cw-px-2 cw-py-0.5 cw-rounded cw-text-[10px] cw-font-normal">
                 ADMIN
               </span>
             )}
-            <span className="cw-text-gray-400 cw-text-sm">{timeAgo}</span>
+            <span className="cw-text-gray-400 cw-text-[13px] cw-font-normal">{timeAgo}</span>
           </div>
 
           {/* Body */}
@@ -118,7 +118,7 @@ export const CommentItem: React.FC<CommentItemProps> = ({
               <textarea
                 value={editBody}
                 onChange={(e) => setEditBody(e.target.value)}
-                className="cw-w-full cw-p-2 cw-border cw-border-gray-300 cw-rounded-md cw-text-sm cw-resize-y cw-min-h-[60px] cw-font-sans"
+                className="cw-w-full cw-p-2 cw-border cw-border-gray-300 cw-rounded-md cw-text-sm cw-resize-y cw-min-h-[60px] cw-font-sans cw-bg-[#FAFBFC]"
                 rows={3}
               />
               <div className="cw-flex cw-gap-2 cw-mt-2">
@@ -132,14 +132,14 @@ export const CommentItem: React.FC<CommentItemProps> = ({
                 <button
                   type="button"
                   onClick={handleCancelEdit}
-                  className="cw-px-3 cw-py-1 cw-text-sm cw-bg-transparent cw-text-gray-500 cw-rounded cw-border cw-border-gray-300 cw-cursor-pointer hover:cw-bg-gray-100"
+                  className="cw-px-3 cw-py-1 cw-text-sm cw-bg-transparent cw-text-gray-500 cw-rounded cw-border-none cw-cursor-pointer hover:cw-text-[#00a8a8] hover:cw-no-underline cw-transition-colors"
                 >
                   Cancel
                 </button>
               </div>
             </div>
           ) : (
-            <p className="cw-text-gray-700 cw-text-[15px] cw-leading-relaxed cw-mb-3">
+            <p className="cw-text-[#0F172A] cw-text-[15px] cw-leading-relaxed cw-mb-3">
               {comment.body}
             </p>
           )}
@@ -147,7 +147,7 @@ export const CommentItem: React.FC<CommentItemProps> = ({
           {/* Actions */}
           <div className="cw-flex cw-items-center cw-gap-4">
             {/* Vote section */}
-            <div className="cw-flex cw-items-center cw-gap-2">
+            <div className="cw-flex cw-items-center cw-gap-1">
               <button
                 type="button"
                 onClick={handleUpvote}
@@ -156,7 +156,9 @@ export const CommentItem: React.FC<CommentItemProps> = ({
                   userVote === 1 ? 'cw-text-[#00a8a8]' : 'cw-text-gray-400 hover:cw-text-[#00a8a8]'
                 } disabled:cw-cursor-default disabled:cw-text-gray-300`}
               >
-                &#9650;
+                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 11 11" fill="none">
+                  <path d="M0.666626 5.33332L5.33329 0.666656M5.33329 0.666656L9.99996 5.33332M5.33329 0.666656V9.99999" stroke="currentColor" strokeWidth="1.33333" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
               </button>
               <span className="cw-font-semibold cw-text-sm cw-text-gray-700 cw-min-w-[20px] cw-text-center">
                 {score}
@@ -169,7 +171,9 @@ export const CommentItem: React.FC<CommentItemProps> = ({
                   userVote === -1 ? 'cw-text-[#00a8a8]' : 'cw-text-gray-400 hover:cw-text-[#00a8a8]'
                 } disabled:cw-cursor-default disabled:cw-text-gray-300`}
               >
-                &#9660;
+                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 11 11" fill="none" style={{ transform: 'rotate(180deg)' }}>
+                  <path d="M0.666626 5.33332L5.33329 0.666656M5.33329 0.666656L9.99996 5.33332M5.33329 0.666656V9.99999" stroke="currentColor" strokeWidth="1.33333" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
               </button>
             </div>
 
@@ -178,7 +182,7 @@ export const CommentItem: React.FC<CommentItemProps> = ({
               <button
                 type="button"
                 onClick={() => onReply(comment.id)}
-                className="cw-bg-transparent cw-border-none cw-cursor-pointer cw-text-sm cw-font-medium cw-text-gray-400 hover:cw-text-[#00a8a8] cw-transition-colors"
+                className="cw-bg-transparent cw-border-none cw-cursor-pointer cw-text-sm cw-font-medium cw-text-gray-400 hover:cw-text-[#00a8a8] hover:cw-no-underline cw-transition-colors"
               >
                 Reply
               </button>

@@ -200,43 +200,45 @@ export const App: React.FC = () => {
   return (
     <div className="cw-font-sans cw-max-w-4xl cw-mx-auto cw-bg-white cw-rounded-lg cw-p-6">
       {/* Header */}
-      <div className="cw-flex cw-justify-between cw-items-center cw-mb-6">
-        <h2 className="cw-text-2xl cw-font-semibold cw-text-gray-900">
+      <div className="cw-flex cw-justify-between cw-items-center cw-mb-3">
+        <h2 className="cw-text-[20px] cw-font-semibold cw-text-gray-900" style={{ margin: 0 }}>
           Comments ({totalCount})
         </h2>
         {token ? (
           <button
             type="button"
             onClick={logout}
-            className="cw-text-[#00a8a8] cw-font-medium hover:cw-underline cw-bg-transparent cw-border-none cw-cursor-pointer"
+            className="cw-text-[14px] cw-text-[#00a8a8] cw-font-medium hover:cw-text-[#00a8a8] hover:cw-no-underline cw-bg-transparent cw-border-none cw-cursor-pointer"
           >
-            Sign out
+            Log out
           </button>
         ) : (
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="cw-text-[#00a8a8] cw-font-medium hover:cw-underline cw-bg-transparent cw-border-none cw-cursor-pointer"
+            className="cw-text-[14px] cw-text-[#00a8a8] cw-font-medium hover:cw-text-[#00a8a8] hover:cw-no-underline cw-bg-transparent cw-border-none cw-cursor-pointer"
           >
-            Sign in
+            Login
           </button>
         )}
       </div>
 
+      <div className="cw-border-b cw-border-gray-200 cw-mb-6" />
+
       {/* Comment form or sign-in prompt */}
       {token ? (
-        <div className="cw-mb-8 cw-pb-6 cw-border-b cw-border-gray-200">
+        <div className="cw-mb-8">
           <CommentForm onSubmit={handleAddComment} />
         </div>
       ) : (
-        <div className="cw-mb-8 cw-pb-6 cw-border-b cw-border-gray-200">
+        <div className="cw-mb-8">
           <p className="cw-text-sm cw-text-gray-500">
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className="cw-text-[#00a8a8] cw-font-medium hover:cw-underline cw-bg-transparent cw-border-none cw-cursor-pointer cw-p-0"
+              className="cw-text-[#00a8a8] cw-font-medium hover:cw-text-[#00a8a8] hover:cw-no-underline cw-bg-transparent cw-border-none cw-cursor-pointer cw-p-0"
             >
-              Sign in
+              Login
             </button>
             {' '}to leave a comment
           </p>

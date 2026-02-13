@@ -51,7 +51,7 @@ export const CommentForm: React.FC<CommentFormProps> = ({
             <button
               type="button"
               onClick={onCancelReply}
-              className="cw-text-red-400 hover:cw-text-red-600 cw-text-xs cw-bg-transparent cw-border-none cw-cursor-pointer"
+              className="cw-text-red-400 hover:cw-text-[#00a8a8] hover:cw-no-underline cw-text-xs cw-bg-transparent cw-border-none cw-cursor-pointer cw-transition-colors"
             >
               Cancel
             </button>
@@ -63,7 +63,7 @@ export const CommentForm: React.FC<CommentFormProps> = ({
           placeholder={resolvedPlaceholder}
           maxLength={maxLength}
           rows={2}
-          className="cw-w-full cw-border cw-border-gray-300 cw-rounded-md cw-p-3 cw-text-[15px] cw-resize-y cw-font-[inherit] focus:cw-outline-none focus:cw-border-[#00a8a8]"
+          className="cw-w-full cw-border cw-border-gray-300 cw-rounded-md cw-p-3 cw-text-[15px] cw-resize-y cw-font-[inherit] cw-bg-[#FAFBFC] focus:cw-outline-none focus:cw-border-[#00a8a8]"
         />
         <div className="cw-flex cw-justify-end cw-mt-2">
           <button
@@ -84,7 +84,7 @@ export const CommentForm: React.FC<CommentFormProps> = ({
   return (
     <form onSubmit={handleSubmit} className="cw-flex cw-gap-3">
       {/* Avatar */}
-      <div className="cw-w-12 cw-h-12 cw-rounded-full cw-bg-gray-300 cw-flex-shrink-0" />
+      <div className="cw-w-12 cw-h-12 cw-rounded-[5px] cw-bg-gray-300 cw-flex-shrink-0" />
 
       <div className="cw-flex-1">
         <textarea
@@ -93,13 +93,13 @@ export const CommentForm: React.FC<CommentFormProps> = ({
           placeholder={resolvedPlaceholder}
           maxLength={maxLength}
           rows={3}
-          className="cw-w-full cw-border cw-border-gray-300 cw-rounded-md cw-p-3 cw-text-[15px] cw-resize-y cw-font-[inherit] cw-mb-3 focus:cw-outline-none focus:cw-border-[#00a8a8]"
+          className="cw-w-full cw-border font-light cw-border-gray-300 cw-rounded-md cw-p-3 cw-text-[15px] cw-resize-y cw-font-[inherit] cw-bg-[#FAFBFC] cw-mb-3 focus:cw-outline-none focus:cw-border-[#00a8a8]"
         />
         <div className="cw-flex cw-justify-end">
           <button
             type="submit"
             disabled={!body.trim() || submitting}
-            className="cw-px-6 cw-py-2.5 cw-bg-[#00a8a8] cw-text-white cw-text-base cw-rounded-md cw-font-semibold cw-border-none cw-cursor-pointer disabled:cw-opacity-50 disabled:cw-cursor-not-allowed hover:cw-bg-[#008f8f] cw-transition-colors"
+            className="cw-px-[24px] cw-py-[10px] cw-bg-[#00a8a8] cw-text-white cw-text-[14px] cw-rounded-[6px] cw-font-medium cw-border-none cw-cursor-pointer disabled:cw-opacity-50 disabled:cw-cursor-not-allowed hover:cw-bg-[#008f8f] cw-transition-colors"
           >
             {submitting ? 'Posting...' : 'Post Comment'}
           </button>

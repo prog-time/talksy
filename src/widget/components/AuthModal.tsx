@@ -163,7 +163,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onLogin, on
               id="auth-modal-title"
               className="cw-text-lg cw-font-semibold cw-text-gray-900 cw-text-center cw-mb-4"
             >
-              Sign in with Email
+              Login with Email
             </h3>
             <EmailLoginForm onLogin={onLogin} onSuccess={onClose} />
           </>

@@ -3,7 +3,11 @@ export default {
   content: ['./src/widget/**/*.{ts,tsx}'],
   prefix: 'cw-',
   theme: {
-    extend: {},
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+      },
+    },
   },
   plugins: [],
 };
