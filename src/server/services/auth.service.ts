@@ -6,7 +6,7 @@ import { prisma } from '../config/prisma.js';
 import { env } from '../config/env.js';
 import { signAccessToken, signRefreshToken } from '../utils/jwt.js';
 
-import type { RegisterDto, AuthTokens, GitHubUserProfile, TelegramAuthData } from '../types.js';
+import type { RegisterDto, AuthTokens, GitHubUserProfile, TelegramAuthData, VKUserProfile } from '../types.js';
 
 const SALT_ROUNDS = 12;
 
@@ -224,4 +224,95 @@ const loginWithTelegram = async (data: TelegramAuthData): Promise<AuthTokens> =>
   return { accessToken, refreshToken };
 };
 
-export const authService = { register, login, ensureSuperadmin, exchangeGitHubCode, loginWithGitHub, verifyTelegramAuth, loginWithTelegram };
+const VK_TOKEN_URL = 'https://oauth.vk.com/access_token';
+const VK_API_URL = 'https://api.vk.com/method/users.get';
+const VK_API_VERSION = '5.131';
+
+const exchangeVKCode = async (code: string, redirectUri: string): Promise<VKUserProfile> => {
+  const { VK_CLIENT_ID, VK_CLIENT_SECRET } = env;
+  if (!VK_CLIENT_ID || !VK_CLIENT_SECRET) {
+    throw new Error('VK OAuth is not configured');
+  }
+
+  const tokenParams = new URLSearchParams({
+    client_id: VK_CLIENT_ID,
+    client_secret: VK_CLIENT_SECRET,
+    redirect_uri: redirectUri,
+    code,
+    v: VK_API_VERSION,
+  });
+
+  const tokenRes = await fetch(`${VK_TOKEN_URL}?${tokenParams.toString()}`);
+  const tokenData = (await tokenRes.json()) as Record<string, unknown>;
+
+  if (typeof tokenData.access_token !== 'string') {
+    throw new Error('Failed to exchange VK code');
+  }
+
+  const accessToken = tokenData.access_token as string;
+  const userId = String(tokenData.user_id);
+  const email = typeof tokenData.email === 'string' ? tokenData.email : '';
+
+  const userParams = new URLSearchParams({
+    user_ids: userId,
+    fields: 'photo_200,first_name,last_name',
+    access_token: accessToken,
+    v: VK_API_VERSION,
+  });
+
+  const userRes = await fetch(`${VK_API_URL}?${userParams.toString()}`);
+  const userData = (await userRes.json()) as { response?: Array<Record<string, unknown>> };
+
+  const profile = userData.response?.[0];
+  const firstName = typeof profile?.first_name === 'string' ? profile.first_name : '';
+  const lastName = typeof profile?.last_name === 'string' ? profile.last_name : '';
+  const displayName = [firstName, lastName].filter(Boolean).join(' ') || 'VK User';
+  const avatarUrl = typeof profile?.photo_200 === 'string' ? profile.photo_200 : null;
+
+  return {
+    vkId: userId,
+    email: email || `${userId}@vk.talksy`,
+    displayName,
+    avatarUrl,
+  };
+};
+
+const loginWithVK = async (profile: VKUserProfile): Promise<AuthTokens> => {
+  let user = await prisma.user.findUnique({ where: { vkId: profile.vkId } });
+
+  if (!user) {
+    user = await prisma.user.findUnique({ where: { email: profile.email } });
+
+    if (user) {
+      // Link existing email user to VK
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          vkId: profile.vkId,
+          avatarUrl: user.avatarUrl || profile.avatarUrl,
+        },
+      });
+    } else {
+      // Create new user
+      user = await prisma.user.create({
+        data: {
+          email: profile.email,
+          vkId: profile.vkId,
+          displayName: profile.displayName,
+          avatarUrl: profile.avatarUrl,
+        },
+      });
+    }
+  }
+
+  const accessToken = signAccessToken({
+    userId: user.id,
+    email: user.email,
+    role: user.role,
+  });
+  const refreshToken = signRefreshToken({ userId: user.id });
+
+  return { accessToken, refreshToken };
+};
+
+export const authService = { register, login, ensureSuperadmin, exchangeGitHubCode, loginWithGitHub, verifyTelegramAuth, loginWithTelegram, exchangeVKCode, loginWithVK };

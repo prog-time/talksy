@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 
-import { getGitHubAuthUrl, getTelegramAuthUrl } from '../api/client.js';
+import { getGitHubAuthUrl, getTelegramAuthUrl, getVKAuthUrl } from '../api/client.js';
 
 import type { AuthTokens } from '../types.js';
 
@@ -12,16 +12,9 @@ interface AuthMethodPickerProps {
 }
 
 export const AuthMethodPicker: React.FC<AuthMethodPickerProps> = ({ onSelectMethod, onOAuthToken }) => {
-  const [comingSoon, setComingSoon] = useState<string | null>(null);
   const [oauthLoading, setOauthLoading] = useState(false);
   const popupRef = useRef<Window | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    if (!comingSoon) return;
-    const timer = setTimeout(() => setComingSoon(null), 2000);
-    return () => clearTimeout(timer);
-  }, [comingSoon]);
 
   const handleMessage = useCallback(
     (event: MessageEvent) => {
@@ -110,8 +103,32 @@ export const AuthMethodPicker: React.FC<AuthMethodPickerProps> = ({ onSelectMeth
     }, 500);
   };
 
-  const handleOAuthClick = (provider: string) => {
-    setComingSoon(provider);
+  const handleVKLogin = () => {
+    const width = 500;
+    const height = 700;
+    const left = window.screenX + (window.outerWidth - width) / 2;
+    const top = window.screenY + (window.outerHeight - height) / 2;
+
+    const popup = window.open(
+      getVKAuthUrl(),
+      'talksy-vk-auth',
+      `width=${width},height=${height},left=${left},top=${top},popup=yes`,
+    );
+
+    if (!popup) return;
+
+    popupRef.current = popup;
+    setOauthLoading(true);
+
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = setInterval(() => {
+      if (popup.closed) {
+        if (pollRef.current) clearInterval(pollRef.current);
+        pollRef.current = null;
+        setOauthLoading(false);
+        popupRef.current = null;
+      }
+    }, 500);
   };
 
   return (
@@ -149,13 +166,14 @@ export const AuthMethodPicker: React.FC<AuthMethodPickerProps> = ({ onSelectMeth
 
       <button
         type="button"
-        onClick={() => handleOAuthClick('VKontakte')}
-        className="cw-w-full cw-flex cw-items-center cw-gap-3 cw-px-4 cw-py-2.5 cw-border cw-border-gray-300 cw-rounded-md cw-text-sm cw-font-medium cw-text-gray-700 hover:cw-bg-gray-50 cw-transition-colors cw-bg-white cw-cursor-pointer"
+        onClick={handleVKLogin}
+        disabled={oauthLoading}
+        className="cw-w-full cw-flex cw-items-center cw-gap-3 cw-px-4 cw-py-2.5 cw-border cw-border-gray-300 cw-rounded-md cw-text-sm cw-font-medium cw-text-gray-700 hover:cw-bg-gray-50 cw-transition-colors cw-bg-white cw-cursor-pointer disabled:cw-opacity-50 disabled:cw-cursor-not-allowed"
       >
         <svg className="cw-w-5 cw-h-5" viewBox="0 0 24 24" fill="#0077FF">
           <path d="M23.456 3.56c.166-.546 0-.949-.788-.949h-2.604c-.663 0-.968.347-1.134.73 0 0-1.326 3.188-3.2 5.26-.607.599-.883.789-1.214.789-.166 0-.412-.19-.412-.736V3.56c0-.654-.187-.949-.733-.949H9.578c-.408 0-.655.3-.655.583 0 .612.928.753.928 2.476v3.74c0 .82-.15.968-.475.968-.883 0-3.029-3.2-4.303-6.867C4.84 2.9 4.607 2.611 3.94 2.611H1.334C.588 2.611.4 2.958.4 3.341c0 .672.883 4.003 4.11 8.41 2.152 3.01 5.182 4.638 7.94 4.638 1.655 0 1.86-.367 1.86-1.001v-2.308c0-.738.158-.885.685-.885.388 0 1.053.192 2.604 1.678C19.377 15.692 19.674 16.39 20.607 16.39h2.604c.745 0 1.119-.367.904-1.093-.236-.722-1.083-1.772-2.207-3.016-.61-.71-1.524-1.476-1.8-1.86-.388-.491-.277-.71 0-1.147 0 0 3.172-4.408 3.501-5.907z" />
         </svg>
-        Continue with VKontakte
+        {oauthLoading ? 'Connecting...' : 'Continue with VKontakte'}
       </button>
 
       <div className="cw-relative cw-flex cw-items-center cw-my-1">
@@ -176,11 +194,6 @@ export const AuthMethodPicker: React.FC<AuthMethodPickerProps> = ({ onSelectMeth
         Continue with Email
       </button>
 
-      {comingSoon && (
-        <p className="cw-text-center cw-text-xs cw-text-gray-500">
-          {comingSoon} login coming soon
-        </p>
-      )}
     </div>
   );
 };

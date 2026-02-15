@@ -54,6 +54,13 @@ export interface GitHubUserProfile {
   avatarUrl: string | null;
 }
 
+export interface VKUserProfile {
+  vkId: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
 export interface TelegramAuthData {
   id: string;
   firstName: string;

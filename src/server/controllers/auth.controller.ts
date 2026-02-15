@@ -173,4 +173,67 @@ const telegramCallback = async (
   }
 };
 
-export const authController = { register, login, githubRedirect, githubCallback, telegramRedirect, telegramCallback };
+const vkRedirect = async (
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> => {
+  const { VK_CLIENT_ID } = env;
+  if (!VK_CLIENT_ID) {
+    reply.status(501).send({ error: { message: 'VK OAuth is not configured' } });
+    return;
+  }
+
+  const protocol = req.headers['x-forwarded-proto'] || 'http';
+  const host = req.headers['x-forwarded-host'] || req.hostname;
+  const redirectUri = `${protocol}://${host}/api/auth/vk/callback`;
+
+  const params = new URLSearchParams({
+    client_id: VK_CLIENT_ID,
+    redirect_uri: redirectUri,
+    scope: 'email',
+    response_type: 'code',
+    v: '5.131',
+  });
+
+  reply.redirect(`https://oauth.vk.com/authorize?${params.toString()}`);
+};
+
+const vkCallback = async (
+  req: FastifyRequest<{ Querystring: { code?: string } }>,
+  reply: FastifyReply,
+): Promise<void> => {
+  const { code } = req.query;
+
+  if (!code) {
+    reply.type('text/html').send(callbackHtml(`
+      window.opener && window.opener.postMessage({ type: 'TALKSY_AUTH_ERROR', payload: 'Missing authorization code' }, '*');
+      window.close();
+    `));
+    return;
+  }
+
+  try {
+    const protocol = req.headers['x-forwarded-proto'] || 'http';
+    const host = req.headers['x-forwarded-host'] || req.hostname;
+    const redirectUri = `${protocol}://${host}/api/auth/vk/callback`;
+
+    const profile = await authService.exchangeVKCode(code, redirectUri);
+    const tokens = await authService.loginWithVK(profile);
+
+    reply.type('text/html').send(callbackHtml(`
+      window.opener && window.opener.postMessage({
+        type: 'TALKSY_AUTH',
+        payload: { accessToken: ${JSON.stringify(tokens.accessToken)}, refreshToken: ${JSON.stringify(tokens.refreshToken)} }
+      }, '*');
+      window.close();
+    `));
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'VK login failed';
+    reply.type('text/html').send(callbackHtml(`
+      window.opener && window.opener.postMessage({ type: 'TALKSY_AUTH_ERROR', payload: ${JSON.stringify(message)} }, '*');
+      window.close();
+    `));
+  }
+};
+
+export const authController = { register, login, githubRedirect, githubCallback, telegramRedirect, telegramCallback, vkRedirect, vkCallback };

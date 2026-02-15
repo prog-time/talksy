@@ -77,4 +77,21 @@ export default async function authRoutes(fastify: FastifyInstance): Promise<void
       },
     },
   }, authController.telegramCallback);
+
+  fastify.get('/api/auth/vk', {
+    config: authRateLimitConfig,
+  }, authController.vkRedirect);
+
+  fastify.get('/api/auth/vk/callback', {
+    schema: {
+      querystring: {
+        type: 'object',
+        properties: {
+          code: { type: 'string' },
+          state: { type: 'string' },
+        },
+        additionalProperties: false,
+      },
+    },
+  }, authController.vkCallback);
 }
