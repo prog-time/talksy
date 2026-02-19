@@ -236,4 +236,17 @@ const vkCallback = async (
   }
 };
 
-export const authController = { register, login, githubRedirect, githubCallback, telegramRedirect, telegramCallback, vkRedirect, vkCallback };
+const getProviders = async (
+  _req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> => {
+  reply.send({
+    data: {
+      github: !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+      telegram: !!env.TELEGRAM_BOT_TOKEN,
+      vk: !!(env.VK_CLIENT_ID && env.VK_CLIENT_SECRET),
+    },
+  });
+};
+
+export const authController = { register, login, githubRedirect, githubCallback, telegramRedirect, telegramCallback, vkRedirect, vkCallback, getProviders };

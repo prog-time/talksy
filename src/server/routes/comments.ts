@@ -3,6 +3,7 @@ import { authMiddleware } from '../middleware/auth.middleware.js';
 import { optionalAuthMiddleware } from '../middleware/optionalAuth.middleware.js';
 
 import type { FastifyInstance } from 'fastify';
+import type { GetCommentsQuery, CreateCommentDto, UpdateCommentDto, VoteCommentDto } from '../types.js';
 
 const getCommentsSchema = {
   querystring: {
@@ -60,26 +61,26 @@ const voteCommentSchema = {
 };
 
 export default async function commentsRoutes(fastify: FastifyInstance): Promise<void> {
-  fastify.get('/api/comments', {
+  fastify.get<{ Querystring: GetCommentsQuery }>('/api/comments', {
     preHandler: [optionalAuthMiddleware],
     schema: getCommentsSchema,
   }, commentsController.getAll);
 
-  fastify.post('/api/comments', {
+  fastify.post<{ Body: CreateCommentDto }>('/api/comments', {
     preHandler: [authMiddleware],
     schema: createCommentSchema,
   }, commentsController.create);
 
-  fastify.put('/api/comments/:id', {
+  fastify.put<{ Params: { id: string }; Body: UpdateCommentDto }>('/api/comments/:id', {
     preHandler: [authMiddleware],
     schema: updateCommentSchema,
   }, commentsController.update);
 
-  fastify.delete('/api/comments/:id', {
+  fastify.delete<{ Params: { id: string } }>('/api/comments/:id', {
     preHandler: [authMiddleware],
   }, commentsController.remove);
 
-  fastify.post('/api/comments/:id/vote', {
+  fastify.post<{ Params: { id: string }; Body: VoteCommentDto }>('/api/comments/:id/vote', {
     preHandler: [authMiddleware],
     schema: voteCommentSchema,
   }, commentsController.vote);

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 
 import { AuthMethodPicker } from './AuthMethodPicker.js';
 import { EmailLoginForm } from './EmailLoginForm.js';
+import { messages } from '../i18n/messages.js';
 
 interface AuthModalProps {
   open: boolean;
@@ -157,13 +158,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onLogin, on
               <svg className="cw-w-4 cw-h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="15 18 9 12 15 6" />
               </svg>
-              Back
+              {messages.auth.back}
             </button>
             <h3
               id="auth-modal-title"
               className="cw-text-lg cw-font-semibold cw-text-gray-900 cw-text-center cw-mb-4"
             >
-              Login with Email
+              {messages.auth.loginEmailTitle}
             </h3>
             <EmailLoginForm onLogin={onLogin} onSuccess={onClose} />
           </>

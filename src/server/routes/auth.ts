@@ -82,6 +82,8 @@ export default async function authRoutes(fastify: FastifyInstance): Promise<void
     config: authRateLimitConfig,
   }, authController.vkRedirect);
 
+  fastify.get('/api/auth/providers', authController.getProviders);
+
   fastify.get('/api/auth/vk/callback', {
     schema: {
       querystring: {

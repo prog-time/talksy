@@ -23,8 +23,17 @@ export class ApiError extends Error {
 
 const handleResponse = async <T>(res: Response): Promise<T> => {
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: { message: res.statusText } }));
-    throw new ApiError(body.error?.message || 'Request failed', res.status);
+    const body = await res.json().catch(() => null);
+    // Our format: { error: { message } }
+    // Fastify validation format: { statusCode, error: string, message }
+    const message =
+      (body?.error && typeof body.error === 'object' && typeof body.error.message === 'string'
+        ? body.error.message
+        : null) ??
+      (typeof body?.message === 'string' ? body.message : null) ??
+      res.statusText ??
+      'Request failed';
+    throw new ApiError(message, res.status);
   }
   const json = await res.json();
   return json.data;
@@ -39,6 +48,15 @@ interface SiteInfo {
 export const getGitHubAuthUrl = (): string => `${API_URL}/api/auth/github`;
 export const getTelegramAuthUrl = (): string => `${API_URL}/api/auth/telegram`;
 export const getVKAuthUrl = (): string => `${API_URL}/api/auth/vk`;
+
+export interface AuthProviders {
+  github: boolean;
+  telegram: boolean;
+  vk: boolean;
+}
+
+export const getProviders = (): Promise<AuthProviders> =>
+  fetch(`${API_URL}/api/auth/providers`).then((res) => handleResponse<AuthProviders>(res));
 
 export const api = {
   resolveSite: (slug: string): Promise<SiteInfo> =>
@@ -93,12 +111,7 @@ export const api = {
     fetch(`${API_URL}/api/comments/${commentId}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
-    }).then(async (res) => {
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({ error: { message: res.statusText } }));
-        throw new ApiError(body.error?.message || 'Request failed', res.status);
-      }
-    }),
+    }).then((res) => handleResponse<void>(res).then(() => undefined)),
 
   updateComment: (commentId: string, body: string, token: string): Promise<Comment> =>
     fetch(`${API_URL}/api/comments/${commentId}`, {
