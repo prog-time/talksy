@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { CommentItem } from './CommentItem.js';
+import { messages } from '../i18n/messages.js';
 
 import type { Comment } from '../types.js';
 
@@ -32,13 +33,13 @@ export const CommentList: React.FC<CommentListProps> = ({
   onEdit,
 }) => {
   if (loading) {
-    return <div className="cw-text-gray-500 cw-py-4">Loading comments...</div>;
+    return <div className="cw-text-gray-500 cw-py-4">{messages.widget.loadingComments}</div>;
   }
 
   if (comments.length === 0) {
     return (
       <div className="cw-text-gray-500 cw-py-4">
-        No comments yet. Be the first!
+        {messages.widget.noComments}
       </div>
     );
   }

@@ -27,7 +27,8 @@ export const buildApp = async () => {
       if (!origin || env.CORS_ORIGINS.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error('Not allowed by CORS'), false);
+        // Pass null (not an Error) to avoid triggering Fastify's error handler → 500
+        callback(null, false);
       }
     },
     credentials: true,

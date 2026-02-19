@@ -14,6 +14,17 @@ export const messages = {
     continueWithVK: 'Continue with VKontakte',
     continueWithEmail: 'Continue with Email',
   },
+  widget: {
+    commentsTitle: (count: number) => `Comments (${count})`,
+    login: 'Login',
+    logout: 'Log out',
+    loginPrompt: 'to leave a comment',
+    loadingComments: 'Loading comments...',
+    noComments: 'No comments yet. Be the first!',
+    loadFailed: 'Failed to load comments. Please try again later.',
+    sessionExpired: 'Session expired. Please sign in again.',
+    close: 'Close',
+  },
   errors: {
     // Mapped by HTTP status code
     byStatus: {
@@ -28,6 +39,6 @@ export const messages = {
       503: 'Service unavailable. Please try again later.',
     } as Record<number, string>,
     default: 'Something went wrong. Please try again.',
-    network: 'Connection error. Please check your internet connection.',
+    network: 'Failed to load comments. Please check your connection.',
   },
 } as const;

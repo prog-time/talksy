@@ -4,6 +4,7 @@ import { api, ApiError, parseToken } from './api/client.js';
 import { CommentList } from './components/CommentList.js';
 import { CommentForm } from './components/CommentForm.js';
 import { AuthModal } from './components/AuthModal.js';
+import { messages } from './i18n/messages.js';
 
 import type { Comment } from './types.js';
 
@@ -59,6 +60,8 @@ export const App: React.FC = () => {
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Tracks whether the initial load failed so we can hide the comment list
+  const [initFailed, setInitFailed] = useState(false);
   const [token, setToken] = useState<string | null>(
     () => localStorage.getItem('cw_token'),
   );
@@ -91,7 +94,16 @@ export const App: React.FC = () => {
         setComments(data);
         setError(null);
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load comments');
+        // 404 means the site slug isn't registered yet — treat as empty, not an error
+        if (err instanceof ApiError && err.status === 404) {
+          return;
+        }
+        const message =
+          err instanceof ApiError
+            ? (messages.errors.byStatus[err.status] ?? messages.errors.default)
+            : messages.errors.network;
+        setError(message);
+        setInitFailed(true);
       } finally {
         setLoading(false);
       }
@@ -121,7 +133,7 @@ export const App: React.FC = () => {
       } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 401) {
           logout();
-          setError('Session expired, please sign in again');
+          setError(messages.widget.sessionExpired);
           return;
         }
         throw err;
@@ -140,7 +152,7 @@ export const App: React.FC = () => {
       } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 401) {
           logout();
-          setError('Session expired, please sign in again');
+          setError(messages.widget.sessionExpired);
         }
       }
     },
@@ -157,7 +169,7 @@ export const App: React.FC = () => {
       } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 401) {
           logout();
-          setError('Session expired, please sign in again');
+          setError(messages.widget.sessionExpired);
         }
       }
     },
@@ -174,7 +186,7 @@ export const App: React.FC = () => {
       } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 401) {
           logout();
-          setError('Session expired, please sign in again');
+          setError(messages.widget.sessionExpired);
         }
       }
     },
@@ -202,7 +214,7 @@ export const App: React.FC = () => {
       {/* Header */}
       <div className="cw-flex cw-justify-between cw-items-center cw-mb-3">
         <h2 className="cw-text-[20px] cw-font-semibold cw-text-gray-900" style={{ margin: 0 }}>
-          Comments ({totalCount})
+          {messages.widget.commentsTitle(totalCount)}
         </h2>
         {token ? (
           <button
@@ -210,7 +222,7 @@ export const App: React.FC = () => {
             onClick={logout}
             className="cw-text-[14px] cw-text-[#00a8a8] cw-font-medium hover:cw-text-[#00a8a8] hover:cw-no-underline cw-bg-transparent cw-border-none cw-cursor-pointer"
           >
-            Log out
+            {messages.widget.logout}
           </button>
         ) : (
           <button
@@ -218,7 +230,7 @@ export const App: React.FC = () => {
             onClick={() => setAuthModalOpen(true)}
             className="cw-text-[14px] cw-text-[#00a8a8] cw-font-medium hover:cw-text-[#00a8a8] hover:cw-no-underline cw-bg-transparent cw-border-none cw-cursor-pointer"
           >
-            Login
+            {messages.widget.login}
           </button>
         )}
       </div>
@@ -238,9 +250,9 @@ export const App: React.FC = () => {
               onClick={() => setAuthModalOpen(true)}
               className="cw-text-[#00a8a8] cw-font-medium hover:cw-text-[#00a8a8] hover:cw-no-underline cw-bg-transparent cw-border-none cw-cursor-pointer cw-p-0"
             >
-              Login
+              {messages.widget.login}
             </button>
-            {' '}to leave a comment
+            {' '}{messages.widget.loginPrompt}
           </p>
         </div>
       )}
@@ -249,7 +261,7 @@ export const App: React.FC = () => {
         <div className="cw-text-red-500 cw-text-sm cw-mb-4">{error}</div>
       )}
 
-      <CommentList
+      {!initFailed && <CommentList
         comments={comments}
         loading={loading}
         onReply={token ? setReplyingTo : undefined}
@@ -261,7 +273,7 @@ export const App: React.FC = () => {
         currentUserRole={currentUser?.role}
         onDelete={token ? handleDelete : undefined}
         onEdit={token ? handleEdit : undefined}
-      />
+      />}
 
       <AuthModal
         open={authModalOpen}
