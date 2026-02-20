@@ -95,81 +95,110 @@ const githubCallback = async (
   }
 };
 
-interface TelegramCallbackQuery {
-  id: string;
-  first_name: string;
-  last_name?: string;
-  username?: string;
-  photo_url?: string;
-  auth_date: string;
-  hash: string;
-}
-
 const telegramRedirect = async (
-  req: FastifyRequest,
+  _req: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> => {
-  const { TELEGRAM_BOT_TOKEN } = env;
-  if (!TELEGRAM_BOT_TOKEN) {
+  const { TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME } = env;
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_BOT_USERNAME) {
     reply.status(501).send({ error: { message: 'Telegram auth is not configured' } });
     return;
   }
 
-  const botId = TELEGRAM_BOT_TOKEN.split(':')[0];
-  const protocol = req.headers['x-forwarded-proto'] || 'http';
-  const host = req.headers['x-forwarded-host'] || req.hostname;
-  const returnTo = `${protocol}://${host}/api/auth/telegram/callback`;
+  // Serve an HTML page with the Telegram Login Widget embedded.
+  // This avoids redirecting the popup to oauth.telegram.org, which sends
+  // Cross-Origin-Opener-Policy: same-origin headers that sever window.opener,
+  // making postMessage to the widget impossible.
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Login with Telegram</title>
+  <style>
+    body { display:flex; justify-content:center; align-items:center; height:100vh; margin:0; font-family:sans-serif; background:#f5f5f5; }
+    .container { text-align:center; }
+    h2 { color:#333; margin-bottom:24px; font-size:18px; }
+    .status { color:#666; margin-top:16px; font-size:14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Login with Telegram</h2>
+    <script
+      async
+      src="https://telegram.org/js/telegram-widget.js?22"
+      data-telegram-login="${TELEGRAM_BOT_USERNAME}"
+      data-size="large"
+      data-onauth="onTelegramAuth(user)"
+      data-request-access="write">
+    </script>
+    <p class="status" id="status"></p>
+  </div>
+  <script>
+    function onTelegramAuth(user) {
+      document.getElementById('status').textContent = 'Authorizing\u2026';
+      fetch('/api/auth/telegram/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(user)
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.data && data.data.accessToken) {
+          window.opener && window.opener.postMessage({
+            type: 'TALKSY_AUTH',
+            payload: { accessToken: data.data.accessToken, refreshToken: data.data.refreshToken }
+          }, '*');
+        } else {
+          var msg = (data.error && data.error.message) || 'Authentication failed';
+          window.opener && window.opener.postMessage({ type: 'TALKSY_AUTH_ERROR', payload: msg }, '*');
+        }
+        window.close();
+      })
+      .catch(function() {
+        window.opener && window.opener.postMessage({ type: 'TALKSY_AUTH_ERROR', payload: 'Authentication failed' }, '*');
+        window.close();
+      });
+    }
+  </script>
+</body>
+</html>`;
 
-  const params = new URLSearchParams({
-    bot_id: botId,
-    origin: `${protocol}://${host}`,
-    request_access: 'write',
-    return_to: returnTo,
-  });
-
-  reply.redirect(`https://oauth.telegram.org/auth?${params.toString()}`);
+  reply.type('text/html').send(html);
 };
 
-const telegramCallback = async (
-  req: FastifyRequest<{ Querystring: TelegramCallbackQuery }>,
+interface TelegramVerifyBody {
+  id: number;
+  first_name: string;
+  last_name?: string;
+  username?: string;
+  photo_url?: string;
+  auth_date: number;
+  hash: string;
+}
+
+const telegramVerify = async (
+  req: FastifyRequest<{ Body: TelegramVerifyBody }>,
   reply: FastifyReply,
 ): Promise<void> => {
-  const { id, first_name, last_name, username, photo_url, auth_date, hash } = req.query;
-
-  if (!id || !hash) {
-    reply.type('text/html').send(callbackHtml(`
-      window.opener && window.opener.postMessage({ type: 'TALKSY_AUTH_ERROR', payload: 'Missing Telegram auth data' }, '*');
-      window.close();
-    `));
-    return;
-  }
+  const { id, first_name, last_name, username, photo_url, auth_date, hash } = req.body;
 
   try {
     const data: TelegramAuthData = {
-      id,
+      id: String(id),
       firstName: first_name,
       lastName: last_name || undefined,
       username: username || undefined,
       photoUrl: photo_url || undefined,
-      authDate: Number(auth_date),
+      authDate: auth_date,
       hash,
     };
 
     const tokens = await authService.loginWithTelegram(data);
-
-    reply.type('text/html').send(callbackHtml(`
-      window.opener && window.opener.postMessage({
-        type: 'TALKSY_AUTH',
-        payload: { accessToken: ${JSON.stringify(tokens.accessToken)}, refreshToken: ${JSON.stringify(tokens.refreshToken)} }
-      }, '*');
-      window.close();
-    `));
+    reply.send({ data: tokens });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Telegram login failed';
-    reply.type('text/html').send(callbackHtml(`
-      window.opener && window.opener.postMessage({ type: 'TALKSY_AUTH_ERROR', payload: ${JSON.stringify(message)} }, '*');
-      window.close();
-    `));
+    reply.status(401).send({ error: { message } });
   }
 };
 
@@ -249,4 +278,4 @@ const getProviders = async (
   });
 };
 
-export const authController = { register, login, githubRedirect, githubCallback, telegramRedirect, telegramCallback, vkRedirect, vkCallback, getProviders };
+export const authController = { register, login, githubRedirect, githubCallback, telegramRedirect, telegramVerify, vkRedirect, vkCallback, getProviders };
