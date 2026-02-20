@@ -7,6 +7,7 @@ import fastifyStatic from '@fastify/static';
 
 import { env } from './config/env.js';
 import { registerRateLimit } from './middleware/rate-limit.js';
+import { avatarService } from './services/avatar.service.js';
 import commentsRoutes from './routes/comments.js';
 import authRoutes from './routes/auth.js';
 import sitesRoutes from './routes/sites.js';
@@ -15,6 +16,8 @@ import healthRoutes from './routes/health.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const buildApp = async () => {
+  await avatarService.ensureAvatarsDir();
+
   const app = Fastify({
     logger: {
       level: env.NODE_ENV === 'production' ? 'info' : 'debug',
@@ -47,6 +50,13 @@ export const buildApp = async () => {
   await app.register(fastifyStatic, {
     root: path.join(__dirname, '../../public'),
     prefix: '/',
+    decorateReply: false,
+  });
+
+  // Static files — user avatars (downloaded from OAuth providers)
+  await app.register(fastifyStatic, {
+    root: path.resolve('uploads/avatars'),
+    prefix: '/uploads/avatars/',
     decorateReply: false,
   });
 

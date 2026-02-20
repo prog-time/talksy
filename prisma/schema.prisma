@@ -26,8 +26,9 @@ model User {
   email        String   @unique
   passwordHash String?  @map("password_hash")
   displayName  String   @map("display_name")
-  avatarUrl    String?  @map("avatar_url")
-  githubId     String?  @unique @map("github_id")
+  avatarUrl         String?  @map("avatar_url")
+  externalAvatarUrl String?  @map("external_avatar_url")
+  githubId          String?  @unique @map("github_id")
   telegramId   String?  @unique @map("telegram_id")
   vkId         String?  @unique @map("vk_id")
   role         Role     @default(USER)

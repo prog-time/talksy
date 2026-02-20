@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '../config/prisma.js';
 import { env } from '../config/env.js';
 import { signAccessToken, signRefreshToken } from '../utils/jwt.js';
+import { avatarService } from './avatar.service.js';
 
 import type { RegisterDto, AuthTokens, GitHubUserProfile, TelegramAuthData, VKUserProfile } from '../types.js';
 
@@ -127,10 +128,7 @@ const loginWithGitHub = async (profile: GitHubUserProfile): Promise<AuthTokens> 
       // Link existing email user to GitHub
       user = await prisma.user.update({
         where: { id: user.id },
-        data: {
-          githubId: profile.githubId,
-          avatarUrl: user.avatarUrl || profile.avatarUrl,
-        },
+        data: { githubId: profile.githubId },
       });
     } else {
       // Create new user
@@ -139,10 +137,15 @@ const loginWithGitHub = async (profile: GitHubUserProfile): Promise<AuthTokens> 
           email: profile.email,
           githubId: profile.githubId,
           displayName: profile.displayName,
-          avatarUrl: profile.avatarUrl,
         },
       });
     }
+  }
+
+  try {
+    await avatarService.syncAvatar(user.id, user.externalAvatarUrl, user.avatarUrl, profile.avatarUrl);
+  } catch {
+    // avatar failure must not block auth
   }
 
   const accessToken = signAccessToken({
@@ -209,9 +212,14 @@ const loginWithTelegram = async (data: TelegramAuthData): Promise<AuthTokens> =>
         email: placeholderEmail,
         telegramId: data.id,
         displayName,
-        avatarUrl: data.photoUrl || null,
       },
     });
+  }
+
+  try {
+    await avatarService.syncAvatar(user.id, user.externalAvatarUrl, user.avatarUrl, data.photoUrl ?? null);
+  } catch {
+    // avatar failure must not block auth
   }
 
   const accessToken = signAccessToken({
@@ -287,10 +295,7 @@ const loginWithVK = async (profile: VKUserProfile): Promise<AuthTokens> => {
       // Link existing email user to VK
       user = await prisma.user.update({
         where: { id: user.id },
-        data: {
-          vkId: profile.vkId,
-          avatarUrl: user.avatarUrl || profile.avatarUrl,
-        },
+        data: { vkId: profile.vkId },
       });
     } else {
       // Create new user
@@ -299,10 +304,15 @@ const loginWithVK = async (profile: VKUserProfile): Promise<AuthTokens> => {
           email: profile.email,
           vkId: profile.vkId,
           displayName: profile.displayName,
-          avatarUrl: profile.avatarUrl,
         },
       });
     }
+  }
+
+  try {
+    await avatarService.syncAvatar(user.id, user.externalAvatarUrl, user.avatarUrl, profile.avatarUrl);
+  } catch {
+    // avatar failure must not block auth
   }
 
   const accessToken = signAccessToken({

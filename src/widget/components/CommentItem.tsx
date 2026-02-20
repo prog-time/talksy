@@ -19,6 +19,12 @@ interface CommentItemProps {
   depth?: number;
 }
 
+const resolveAvatarUrl = (url: string | undefined): string | null => {
+  if (!url) return null;
+  if (url.startsWith('http://') || url.startsWith('https://')) return url; // legacy external
+  return `${window.__COMMENTS_API_URL__}${url}`; // relative local path
+};
+
 const formatRelativeTime = (dateStr: string): string => {
   const now = Date.now();
   const date = new Date(dateStr).getTime();
@@ -98,7 +104,15 @@ export const CommentItem: React.FC<CommentItemProps> = ({
     <div className={depth > 0 ? 'cw-ml-[60px] cw-mt-4' : ''}>
       <div className="cw-flex cw-gap-3 cw-mb-6">
         {/* Avatar */}
-        <div className="cw-w-10 cw-h-10 cw-rounded-[5px] cw-bg-gray-300 cw-flex-shrink-0" />
+        {resolveAvatarUrl(comment.user?.avatarUrl)
+          ? <img
+              src={resolveAvatarUrl(comment.user?.avatarUrl)!}
+              alt={comment.user?.displayName ?? ''}
+              className="cw-w-10 cw-h-10 cw-rounded-[5px] cw-object-cover cw-flex-shrink-0"
+              onError={(e) => { e.currentTarget.replaceWith(Object.assign(document.createElement('div'), { className: e.currentTarget.className.replace('cw-object-cover', 'cw-bg-gray-300') })); }}
+            />
+          : <div className="cw-w-10 cw-h-10 cw-rounded-[5px] cw-bg-gray-300 cw-flex-shrink-0" />
+        }
 
         <div className="cw-flex-1">
           {/* Header */}
