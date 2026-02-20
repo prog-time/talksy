@@ -70,6 +70,7 @@ export const App: React.FC = () => {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const siteSlug = window.__COMMENTS_SITE_ID__ || '';
+  const pageId = window.__COMMENTS_PAGE_ID__;
 
   const currentUser = useMemo(
     () => (token ? parseToken(token) : null),
@@ -90,7 +91,7 @@ export const App: React.FC = () => {
         const site = await api.resolveSite(siteSlug);
         setSiteId(site.id);
 
-        const data = await api.getComments(site.id, token);
+        const data = await api.getComments(site.id, pageId, token);
         setComments(data);
         setError(null);
       } catch (err: unknown) {
@@ -122,7 +123,7 @@ export const App: React.FC = () => {
       if (!token || !siteId) throw new Error('Not authenticated');
 
       try {
-        const comment = await api.postComment(body, siteId, token, replyingTo ?? undefined);
+        const comment = await api.postComment(body, siteId, pageId, token, replyingTo ?? undefined);
 
         if (replyingTo) {
           setComments((prev) => insertReply(prev, replyingTo, comment));

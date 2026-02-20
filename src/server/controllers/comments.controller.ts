@@ -7,9 +7,9 @@ const getAll = async (
   req: FastifyRequest<{ Querystring: GetCommentsQuery }>,
   reply: FastifyReply,
 ): Promise<void> => {
-  const { siteId, page = 1, limit = 20 } = req.query;
+  const { siteId, pageId, page = 1, limit = 20 } = req.query;
   const userId = req.user?.userId;
-  const result = await commentsService.getAll(siteId, page, limit, userId);
+  const result = await commentsService.getAll(siteId, page, limit, userId, pageId);
   reply.send({ data: result.comments, meta: { total: result.total, page, limit } });
 };
 

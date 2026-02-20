@@ -15,6 +15,7 @@ export interface AuthTokens {
 export interface CreateCommentDto {
   body: string;
   siteId: string;
+  pageId?: string;
   parentId?: string;
 }
 
@@ -39,6 +40,7 @@ export interface LoginDto {
 
 export interface GetCommentsQuery {
   siteId: string;
+  pageId?: string;
   page?: number;
   limit?: number;
 }

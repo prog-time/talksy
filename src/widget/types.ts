@@ -31,5 +31,6 @@ declare global {
   interface Window {
     __COMMENTS_API_URL__: string;
     __COMMENTS_SITE_ID__: string;
+    __COMMENTS_PAGE_ID__: string;
   }
 }

@@ -9,14 +9,15 @@ const USER_PUBLIC_SELECT = {
   role: true,
 } as const;
 
-const getAll = async (siteId: string, page: number = 1, limit: number = 20, userId?: string) => {
+const getAll = async (siteId: string, page: number = 1, limit: number = 20, userId?: string, pageId?: string) => {
+  const where = { siteId, status: 'VISIBLE' as const, ...(pageId !== undefined ? { pageId } : {}) };
   const [allComments, total] = await Promise.all([
     prisma.comment.findMany({
-      where: { siteId, status: 'VISIBLE' },
+      where,
       include: { user: { select: USER_PUBLIC_SELECT } },
       orderBy: { createdAt: 'asc' },
     }),
-    prisma.comment.count({ where: { siteId, status: 'VISIBLE', parentId: null } }),
+    prisma.comment.count({ where: { ...where, parentId: null } }),
   ]);
 
   const commentIds = allComments.map((c) => c.id);
@@ -82,6 +83,7 @@ const create = async (data: CreateCommentInput) => {
     data: {
       body: data.body.trim(),
       siteId: data.siteId,
+      pageId: data.pageId,
       userId: data.userId,
       parentId: data.parentId,
     },

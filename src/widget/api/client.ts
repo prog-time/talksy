@@ -64,19 +64,22 @@ export const api = {
       handleResponse<SiteInfo>(res),
     ),
 
-  getComments: (siteId: string, token?: string | null): Promise<Comment[]> =>
-    fetch(`${API_URL}/api/comments?siteId=${siteId}`, {
+  getComments: (siteId: string, pageId?: string | null, token?: string | null): Promise<Comment[]> => {
+    const params = new URLSearchParams({ siteId });
+    if (pageId) params.set('pageId', pageId);
+    return fetch(`${API_URL}/api/comments?${params}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
-    }).then((res) => handleResponse<Comment[]>(res)),
+    }).then((res) => handleResponse<Comment[]>(res));
+  },
 
-  postComment: (body: string, siteId: string, token: string, parentId?: string): Promise<Comment> =>
+  postComment: (body: string, siteId: string, pageId: string | null, token: string, parentId?: string): Promise<Comment> =>
     fetch(`${API_URL}/api/comments`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ body, siteId, ...(parentId && { parentId }) }),
+      body: JSON.stringify({ body, siteId, ...(pageId && { pageId }), ...(parentId && { parentId }) }),
     }).then((res) => handleResponse<Comment>(res)),
 
   voteComment: (commentId: string, value: number, token: string): Promise<{ score: number }> =>

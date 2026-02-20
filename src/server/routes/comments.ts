@@ -11,6 +11,7 @@ const getCommentsSchema = {
     required: ['siteId'],
     properties: {
       siteId: { type: 'string', format: 'uuid' },
+      pageId: { type: 'string', maxLength: 500 },
       page: { type: 'integer', minimum: 1, default: 1 },
       limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
     },
@@ -25,6 +26,7 @@ const createCommentSchema = {
     properties: {
       body: { type: 'string', minLength: 1, maxLength: 2000 },
       siteId: { type: 'string', format: 'uuid' },
+      pageId: { type: 'string', maxLength: 500 },
       parentId: { type: 'string', format: 'uuid' },
     },
     additionalProperties: false,
