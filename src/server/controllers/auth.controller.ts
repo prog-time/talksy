@@ -1,8 +1,35 @@
+import crypto from 'node:crypto';
+
 import { authService } from '../services/auth.service.js';
 import { env } from '../config/env.js';
 
 import type { FastifyRequest, FastifyReply } from 'fastify';
-import type { RegisterDto, LoginDto, TelegramAuthData } from '../types.js';
+import type { RegisterDto, LoginDto, TelegramAuthData, AuthTokens } from '../types.js';
+
+const getBaseUrl = (req: FastifyRequest): string => {
+  if (env.APP_URL) return env.APP_URL.replace(/\/$/, '');
+  const protocol = req.headers['x-forwarded-proto'] || 'http';
+  const host = req.headers['x-forwarded-host'] || req.headers.host || req.hostname;
+  return `${protocol}://${host}`;
+};
+
+// Temporary in-memory store for OAuth tokens (keyed by state UUID).
+// GitHub and VK sever window.opener via Cross-Origin-Opener-Policy: same-origin,
+// so postMessage is unreliable. Instead, the widget polls this endpoint.
+interface PendingToken extends AuthTokens {
+  expiresAt: number;
+}
+const pendingTokens = new Map<string, PendingToken>();
+const PENDING_TTL_MS = 5 * 60 * 1000;
+
+const storePendingToken = (state: string, tokens: AuthTokens): void => {
+  const now = Date.now();
+  // Lazy cleanup of expired entries
+  for (const [key, val] of pendingTokens) {
+    if (val.expiresAt < now) pendingTokens.delete(key);
+  }
+  pendingTokens.set(state, { ...tokens, expiresAt: now + PENDING_TTL_MS });
+};
 
 const register = async (
   req: FastifyRequest<{ Body: RegisterDto }>,
@@ -29,29 +56,6 @@ const login = async (
   }
 };
 
-const githubRedirect = async (
-  req: FastifyRequest,
-  reply: FastifyReply,
-): Promise<void> => {
-  const { GITHUB_CLIENT_ID } = env;
-  if (!GITHUB_CLIENT_ID) {
-    reply.status(501).send({ error: { message: 'GitHub OAuth is not configured' } });
-    return;
-  }
-
-  const protocol = req.headers['x-forwarded-proto'] || 'http';
-  const host = req.headers['x-forwarded-host'] || req.hostname;
-  const redirectUri = `${protocol}://${host}/api/auth/github/callback`;
-
-  const params = new URLSearchParams({
-    client_id: GITHUB_CLIENT_ID,
-    redirect_uri: redirectUri,
-    scope: 'read:user user:email',
-  });
-
-  reply.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`);
-};
-
 const callbackHtml = (script: string): string => `
 <!DOCTYPE html>
 <html>
@@ -60,40 +64,6 @@ const callbackHtml = (script: string): string => `
 <script>${script}</script>
 </body>
 </html>`;
-
-const githubCallback = async (
-  req: FastifyRequest<{ Querystring: { code?: string } }>,
-  reply: FastifyReply,
-): Promise<void> => {
-  const { code } = req.query;
-
-  if (!code) {
-    reply.type('text/html').send(callbackHtml(`
-      window.opener && window.opener.postMessage({ type: 'TALKSY_AUTH_ERROR', payload: 'Missing authorization code' }, '*');
-      window.close();
-    `));
-    return;
-  }
-
-  try {
-    const profile = await authService.exchangeGitHubCode(code);
-    const tokens = await authService.loginWithGitHub(profile);
-
-    reply.type('text/html').send(callbackHtml(`
-      window.opener && window.opener.postMessage({
-        type: 'TALKSY_AUTH',
-        payload: { accessToken: ${JSON.stringify(tokens.accessToken)}, refreshToken: ${JSON.stringify(tokens.refreshToken)} }
-      }, '*');
-      window.close();
-    `));
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'GitHub login failed';
-    reply.type('text/html').send(callbackHtml(`
-      window.opener && window.opener.postMessage({ type: 'TALKSY_AUTH_ERROR', payload: ${JSON.stringify(message)} }, '*');
-      window.close();
-    `));
-  }
-};
 
 const telegramRedirect = async (
   _req: FastifyRequest,
@@ -203,7 +173,7 @@ const telegramVerify = async (
 };
 
 const vkRedirect = async (
-  req: FastifyRequest,
+  req: FastifyRequest<{ Querystring: { state?: string } }>,
   reply: FastifyReply,
 ): Promise<void> => {
   const { VK_CLIENT_ID } = env;
@@ -212,9 +182,8 @@ const vkRedirect = async (
     return;
   }
 
-  const protocol = req.headers['x-forwarded-proto'] || 'http';
-  const host = req.headers['x-forwarded-host'] || req.hostname;
-  const redirectUri = `${protocol}://${host}/api/auth/vk/callback`;
+  const redirectUri = `${getBaseUrl(req)}/api/auth/vk/callback`;
+  const state = req.query.state || crypto.randomUUID();
 
   const params = new URLSearchParams({
     client_id: VK_CLIENT_ID,
@@ -222,47 +191,54 @@ const vkRedirect = async (
     scope: 'email',
     response_type: 'code',
     v: '5.131',
+    state,
   });
 
   reply.redirect(`https://oauth.vk.com/authorize?${params.toString()}`);
 };
 
 const vkCallback = async (
-  req: FastifyRequest<{ Querystring: { code?: string } }>,
+  req: FastifyRequest<{ Querystring: { code?: string; state?: string } }>,
   reply: FastifyReply,
 ): Promise<void> => {
-  const { code } = req.query;
+  const { code, state } = req.query;
 
-  if (!code) {
-    reply.type('text/html').send(callbackHtml(`
-      window.opener && window.opener.postMessage({ type: 'TALKSY_AUTH_ERROR', payload: 'Missing authorization code' }, '*');
-      window.close();
-    `));
+  if (!code || !state) {
+    reply.type('text/html').send(callbackHtml('window.close();'));
     return;
   }
 
   try {
-    const protocol = req.headers['x-forwarded-proto'] || 'http';
-    const host = req.headers['x-forwarded-host'] || req.hostname;
-    const redirectUri = `${protocol}://${host}/api/auth/vk/callback`;
-
+    const redirectUri = `${getBaseUrl(req)}/api/auth/vk/callback`;
     const profile = await authService.exchangeVKCode(code, redirectUri);
     const tokens = await authService.loginWithVK(profile);
-
-    reply.type('text/html').send(callbackHtml(`
-      window.opener && window.opener.postMessage({
-        type: 'TALKSY_AUTH',
-        payload: { accessToken: ${JSON.stringify(tokens.accessToken)}, refreshToken: ${JSON.stringify(tokens.refreshToken)} }
-      }, '*');
-      window.close();
-    `));
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'VK login failed';
-    reply.type('text/html').send(callbackHtml(`
-      window.opener && window.opener.postMessage({ type: 'TALKSY_AUTH_ERROR', payload: ${JSON.stringify(message)} }, '*');
-      window.close();
-    `));
+    storePendingToken(state, tokens);
+  } catch {
+    // Token won't be stored; widget will stop polling when popup closes
   }
+
+  reply.type('text/html').send(callbackHtml('window.close();'));
+};
+
+const pollToken = async (
+  req: FastifyRequest<{ Params: { state: string } }>,
+  reply: FastifyReply,
+): Promise<void> => {
+  const { state } = req.params;
+  const entry = pendingTokens.get(state);
+
+  req.log.info({ state, found: !!entry, pendingCount: pendingTokens.size }, 'GitHub: poll request');
+
+  if (!entry || Date.now() > entry.expiresAt) {
+    pendingTokens.delete(state);
+    reply.status(404).send({ data: null });
+    return;
+  }
+
+  pendingTokens.delete(state); // one-time use
+  req.log.info({ state }, 'GitHub: poll success — token delivered');
+  const { accessToken, refreshToken } = entry;
+  reply.send({ data: { accessToken, refreshToken } });
 };
 
 const getProviders = async (
@@ -271,11 +247,10 @@ const getProviders = async (
 ): Promise<void> => {
   reply.send({
     data: {
-      github: !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
       telegram: !!env.TELEGRAM_BOT_TOKEN,
       vk: !!(env.VK_CLIENT_ID && env.VK_CLIENT_SECRET),
     },
   });
 };
 
-export const authController = { register, login, githubRedirect, githubCallback, telegramRedirect, telegramVerify, vkRedirect, vkCallback, getProviders };
+export const authController = { register, login, telegramRedirect, telegramVerify, vkRedirect, vkCallback, pollToken, getProviders };

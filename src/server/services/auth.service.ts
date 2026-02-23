@@ -7,7 +7,7 @@ import { env } from '../config/env.js';
 import { signAccessToken, signRefreshToken } from '../utils/jwt.js';
 import { avatarService } from './avatar.service.js';
 
-import type { RegisterDto, AuthTokens, GitHubUserProfile, TelegramAuthData, VKUserProfile } from '../types.js';
+import type { RegisterDto, AuthTokens, TelegramAuthData, VKUserProfile } from '../types.js';
 
 const SALT_ROUNDS = 12;
 
@@ -39,6 +39,8 @@ const login = async (email: string, password: string): Promise<AuthTokens> => {
     userId: user.id,
     email: user.email,
     role: user.role,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrl,
   });
   const refreshToken = signRefreshToken({ userId: user.id });
 
@@ -61,101 +63,6 @@ const ensureSuperadmin = async () => {
       role: 'ADMIN',
     },
   });
-};
-
-const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token';
-const GITHUB_USER_URL = 'https://api.github.com/user';
-const GITHUB_EMAILS_URL = 'https://api.github.com/user/emails';
-
-const exchangeGitHubCode = async (code: string): Promise<GitHubUserProfile> => {
-  const { GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET } = env;
-  if (!GITHUB_CLIENT_ID || !GITHUB_CLIENT_SECRET) {
-    throw new Error('GitHub OAuth is not configured');
-  }
-
-  const tokenRes = await fetch(GITHUB_TOKEN_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({
-      client_id: GITHUB_CLIENT_ID,
-      client_secret: GITHUB_CLIENT_SECRET,
-      code,
-    }),
-  });
-
-  const tokenData = (await tokenRes.json()) as Record<string, unknown>;
-  if (typeof tokenData.access_token !== 'string') {
-    throw new Error('Failed to exchange GitHub code');
-  }
-
-  const ghToken = tokenData.access_token as string;
-  const authHeaders = { Authorization: `Bearer ${ghToken}`, Accept: 'application/json' };
-
-  const userRes = await fetch(GITHUB_USER_URL, { headers: authHeaders });
-  const userData = (await userRes.json()) as Record<string, unknown>;
-
-  let email = typeof userData.email === 'string' ? userData.email : '';
-
-  // If email is private, fetch from /user/emails
-  if (!email) {
-    const emailsRes = await fetch(GITHUB_EMAILS_URL, { headers: authHeaders });
-    const emails = (await emailsRes.json()) as Array<{ email: string; primary: boolean; verified: boolean }>;
-    const primary = emails.find((e) => e.primary && e.verified);
-    if (primary) email = primary.email;
-  }
-
-  if (!email) throw new Error('Could not retrieve email from GitHub');
-
-  return {
-    githubId: String(userData.id),
-    email,
-    displayName: (userData.name as string) || (userData.login as string) || 'GitHub User',
-    avatarUrl: typeof userData.avatar_url === 'string' ? userData.avatar_url : null,
-  };
-};
-
-const loginWithGitHub = async (profile: GitHubUserProfile): Promise<AuthTokens> => {
-  // Try to find by githubId first, then by email
-  let user = await prisma.user.findUnique({ where: { githubId: profile.githubId } });
-
-  if (!user) {
-    user = await prisma.user.findUnique({ where: { email: profile.email } });
-
-    if (user) {
-      // Link existing email user to GitHub
-      user = await prisma.user.update({
-        where: { id: user.id },
-        data: { githubId: profile.githubId },
-      });
-    } else {
-      // Create new user
-      user = await prisma.user.create({
-        data: {
-          email: profile.email,
-          githubId: profile.githubId,
-          displayName: profile.displayName,
-        },
-      });
-    }
-  }
-
-  try {
-    await avatarService.syncAvatar(user.id, user.externalAvatarUrl, user.avatarUrl, profile.avatarUrl);
-  } catch {
-    // avatar failure must not block auth
-  }
-
-  const accessToken = signAccessToken({
-    userId: user.id,
-    email: user.email,
-    role: user.role,
-  });
-  const refreshToken = signRefreshToken({ userId: user.id });
-
-  return { accessToken, refreshToken };
 };
 
 const MAX_AUTH_AGE_SECONDS = 300; // 5 minutes
@@ -226,6 +133,8 @@ const loginWithTelegram = async (data: TelegramAuthData): Promise<AuthTokens> =>
     userId: user.id,
     email: user.email,
     role: user.role,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrl,
   });
   const refreshToken = signRefreshToken({ userId: user.id });
 
@@ -319,10 +228,12 @@ const loginWithVK = async (profile: VKUserProfile): Promise<AuthTokens> => {
     userId: user.id,
     email: user.email,
     role: user.role,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrl,
   });
   const refreshToken = signRefreshToken({ userId: user.id });
 
   return { accessToken, refreshToken };
 };
 
-export const authService = { register, login, ensureSuperadmin, exchangeGitHubCode, loginWithGitHub, verifyTelegramAuth, loginWithTelegram, exchangeVKCode, loginWithVK };
+export const authService = { register, login, ensureSuperadmin, verifyTelegramAuth, loginWithTelegram, exchangeVKCode, loginWithVK };

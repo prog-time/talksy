@@ -39,23 +39,6 @@ export default async function authRoutes(fastify: FastifyInstance): Promise<void
     config: authRateLimitConfig,
   }, authController.login);
 
-  fastify.get('/api/auth/github', {
-    config: authRateLimitConfig,
-  }, authController.githubRedirect);
-
-  fastify.get('/api/auth/github/callback', {
-    schema: {
-      querystring: {
-        type: 'object',
-        properties: {
-          code: { type: 'string' },
-          state: { type: 'string' },
-        },
-        additionalProperties: false,
-      },
-    },
-  }, authController.githubCallback);
-
   fastify.get('/api/auth/telegram', {
     config: authRateLimitConfig,
   }, authController.telegramRedirect);
@@ -81,8 +64,25 @@ export default async function authRoutes(fastify: FastifyInstance): Promise<void
   }, authController.telegramVerify);
 
   fastify.get('/api/auth/vk', {
+    schema: {
+      querystring: {
+        type: 'object',
+        properties: { state: { type: 'string' } },
+        additionalProperties: false,
+      },
+    },
     config: authRateLimitConfig,
   }, authController.vkRedirect);
+
+  fastify.get('/api/auth/poll/:state', {
+    schema: {
+      params: {
+        type: 'object',
+        properties: { state: { type: 'string' } },
+        required: ['state'],
+      },
+    },
+  }, authController.pollToken);
 
   fastify.get('/api/auth/providers', authController.getProviders);
 

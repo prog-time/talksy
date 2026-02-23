@@ -25,6 +25,27 @@ const resolveAvatarUrl = (url: string | undefined): string | null => {
   return `${window.__COMMENTS_API_URL__}${url}`; // relative local path
 };
 
+const AVATAR_COLORS = [
+  '#5B8DEF', '#E8695A', '#F5A623', '#7ED321', '#9B59B6',
+  '#1ABC9C', '#E74C3C', '#3498DB', '#F39C12', '#2ECC71',
+  '#E91E8C', '#00BCD4', '#FF5722', '#607D8B', '#795548',
+];
+
+// Deterministic color from name so it's stable across renders
+const getAvatarColor = (name: string): string => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+};
+
+const getInitials = (name: string): string => {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
 const formatRelativeTime = (dateStr: string): string => {
   const now = Date.now();
   const date = new Date(dateStr).getTime();
@@ -109,9 +130,21 @@ export const CommentItem: React.FC<CommentItemProps> = ({
               src={resolveAvatarUrl(comment.user?.avatarUrl)!}
               alt={comment.user?.displayName ?? ''}
               className="cw-w-10 cw-h-10 cw-rounded-[5px] cw-object-cover cw-flex-shrink-0"
-              onError={(e) => { e.currentTarget.replaceWith(Object.assign(document.createElement('div'), { className: e.currentTarget.className.replace('cw-object-cover', 'cw-bg-gray-300') })); }}
+              onError={(e) => {
+                const el = e.currentTarget;
+                const placeholder = document.createElement('div');
+                placeholder.className = el.className.replace('cw-object-cover', 'cw-flex cw-items-center cw-justify-center cw-text-white cw-text-sm cw-font-semibold cw-select-none');
+                placeholder.style.backgroundColor = getAvatarColor(displayName);
+                placeholder.textContent = getInitials(displayName);
+                el.replaceWith(placeholder);
+              }}
             />
-          : <div className="cw-w-10 cw-h-10 cw-rounded-[5px] cw-bg-gray-300 cw-flex-shrink-0" />
+          : <div
+              className="cw-w-10 cw-h-10 cw-rounded-[5px] cw-flex-shrink-0 cw-flex cw-items-center cw-justify-center cw-text-white cw-text-sm cw-font-semibold cw-select-none"
+              style={{ backgroundColor: getAvatarColor(displayName) }}
+            >
+              {getInitials(displayName)}
+            </div>
         }
 
         <div className="cw-flex-1">

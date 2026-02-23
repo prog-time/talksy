@@ -2,14 +2,19 @@ import type { Comment, AuthTokens } from '../types.js';
 
 const API_URL = window.__COMMENTS_API_URL__ || '';
 
-export const parseToken = (token: string): { userId: string; role: string } | null => {
+export const parseToken = (token: string): { userId: string; role: string; displayName: string; avatarUrl: string | null } | null => {
   try {
     const payload = token.split('.')[1];
     if (!payload) return null;
     const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
     const data = JSON.parse(json) as Record<string, unknown>;
     if (typeof data.userId !== 'string' || typeof data.role !== 'string') return null;
-    return { userId: data.userId, role: data.role };
+    return {
+      userId: data.userId,
+      role: data.role,
+      displayName: typeof data.displayName === 'string' ? data.displayName : 'Anonymous',
+      avatarUrl: typeof data.avatarUrl === 'string' ? data.avatarUrl : null,
+    };
   } catch {
     return null;
   }
@@ -45,12 +50,10 @@ interface SiteInfo {
   name: string;
 }
 
-export const getGitHubAuthUrl = (): string => `${API_URL}/api/auth/github`;
 export const getTelegramAuthUrl = (): string => `${API_URL}/api/auth/telegram`;
-export const getVKAuthUrl = (): string => `${API_URL}/api/auth/vk`;
+export const getVKAuthUrl = (state: string): string => `${API_URL}/api/auth/vk?state=${encodeURIComponent(state)}`;
 
 export interface AuthProviders {
-  github: boolean;
   telegram: boolean;
   vk: boolean;
 }
@@ -125,4 +128,18 @@ export const api = {
       },
       body: JSON.stringify({ body }),
     }).then((res) => handleResponse<Comment>(res)),
+
+  pollAuthToken: (state: string): Promise<AuthTokens | null> => {
+    const url = `${API_URL}/api/auth/poll/${encodeURIComponent(state)}`;
+    console.log('[OAuth] Fetching:', url);
+    return fetch(url)
+      .then((res) => {
+        console.log('[OAuth] Poll response status:', res.status);
+        return res.ok ? handleResponse<AuthTokens>(res) : null;
+      })
+      .catch((err) => {
+        console.error('[OAuth] Poll fetch error:', err);
+        return null;
+      });
+  },
 };

@@ -5,6 +5,8 @@ export interface JwtPayload {
   userId: string;
   email: string;
   role: Role;
+  displayName: string;
+  avatarUrl: string | null;
 }
 
 export interface AuthTokens {
@@ -47,13 +49,6 @@ export interface GetCommentsQuery {
 
 export interface VoteCommentDto {
   value: number;
-}
-
-export interface GitHubUserProfile {
-  githubId: string;
-  email: string;
-  displayName: string;
-  avatarUrl: string | null;
 }
 
 export interface VKUserProfile {

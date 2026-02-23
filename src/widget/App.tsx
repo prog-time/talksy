@@ -241,7 +241,7 @@ export const App: React.FC = () => {
       {/* Comment form or sign-in prompt */}
       {token ? (
         <div className="cw-mb-8">
-          <CommentForm onSubmit={handleAddComment} />
+          <CommentForm onSubmit={handleAddComment} currentUserName={currentUser?.displayName} currentUserAvatar={currentUser?.avatarUrl} />
         </div>
       ) : (
         <div className="cw-mb-8">

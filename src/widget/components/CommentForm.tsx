@@ -1,5 +1,25 @@
 import React, { useState } from 'react';
 
+const AVATAR_COLORS = [
+  '#5B8DEF', '#E8695A', '#F5A623', '#7ED321', '#9B59B6',
+  '#1ABC9C', '#E74C3C', '#3498DB', '#F39C12', '#2ECC71',
+  '#E91E8C', '#00BCD4', '#FF5722', '#607D8B', '#795548',
+];
+
+const getAvatarColor = (name: string): string => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+};
+
+const getInitials = (name: string): string => {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
 interface CommentFormProps {
   onSubmit: (body: string) => Promise<void>;
   placeholder?: string;
@@ -8,6 +28,8 @@ interface CommentFormProps {
   replyingToName?: string;
   onCancelReply?: () => void;
   compact?: boolean;
+  currentUserName?: string;
+  currentUserAvatar?: string | null;
 }
 
 export const CommentForm: React.FC<CommentFormProps> = ({
@@ -18,6 +40,8 @@ export const CommentForm: React.FC<CommentFormProps> = ({
   replyingToName,
   onCancelReply,
   compact,
+  currentUserName,
+  currentUserAvatar,
 }) => {
   const [body, setBody] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -81,10 +105,29 @@ export const CommentForm: React.FC<CommentFormProps> = ({
     );
   }
 
+  const name = currentUserName ?? 'Anonymous';
+  const resolvedAvatar = currentUserAvatar
+    ? (currentUserAvatar.startsWith('http://') || currentUserAvatar.startsWith('https://')
+        ? currentUserAvatar
+        : `${window.__COMMENTS_API_URL__}${currentUserAvatar}`)
+    : null;
+
   return (
     <form onSubmit={handleSubmit} className="cw-flex cw-gap-3">
       {/* Avatar */}
-      <div className="cw-w-12 cw-h-12 cw-rounded-[5px] cw-bg-gray-300 cw-flex-shrink-0" />
+      {resolvedAvatar
+        ? <img
+            src={resolvedAvatar}
+            alt={name}
+            className="cw-w-12 cw-h-12 cw-rounded-[5px] cw-object-cover cw-flex-shrink-0"
+          />
+        : <div
+            className="cw-w-12 cw-h-12 cw-rounded-[5px] cw-flex-shrink-0 cw-flex cw-items-center cw-justify-center cw-text-white cw-text-sm cw-font-semibold cw-select-none"
+            style={{ backgroundColor: getAvatarColor(name) }}
+          >
+            {getInitials(name)}
+          </div>
+      }
 
       <div className="cw-flex-1">
         <textarea
